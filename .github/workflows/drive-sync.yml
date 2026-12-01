@@ -10,13 +10,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download index.html from Drive
+      - name: Find newest index-YYYYMMDD-HHMM.html in the Drive folder
         run: |
-          curl -fsSL -o new.html "https://drive.usercontent.google.com/download?id=1yiRoECu6p03Jmcbm6lLPNo1a8PPAwRtc&export=download&confirm=t"
+          FOLDER=1SIXhGxUNXmIWziA8y-WVqU-B29aq3e03
+          curl -fsSL -A "Mozilla/5.0" -o folder.html "https://drive.google.com/embeddedfolderview?id=$FOLDER"
+          python3 - <<'PY'
+          import re
+          h = open('folder.html', encoding='utf8').read()
+          found = {}
+          for m in re.finditer(r'id="entry-([A-Za-z0-9_-]{20,})"(.*?)(?=id="entry-|$)', h, re.S):
+              t = re.search(r'flip-entry-title">([^<]+)<', m.group(2))
+              if t and re.fullmatch(r'index-\d{8}-\d{4}\.html', t.group(1).strip()):
+                  found[t.group(1).strip()] = m.group(1)
+          if not found:
+              open('fid.txt', 'w').write('')
+              print('no matching files')
+          else:
+              best = sorted(found)[-1]
+              open('fid.txt', 'w').write(found[best])
+              print('newest:', best, found[best])
+          PY
+      - name: Download and commit if changed
+        run: |
+          ID=$(cat fid.txt)
+          if [ -z "$ID" ]; then echo "nothing to do"; exit 0; fi
+          curl -fsSL -o new.html "https://drive.usercontent.google.com/download?id=$ID&export=download&confirm=t"
           test $(wc -c < new.html) -gt 500000
           grep -q "<html" new.html
-      - name: Commit if changed
-        run: |
           if ! cmp -s new.html index.html; then
             mv new.html index.html
             git config user.name "drive-sync"
@@ -25,3 +45,4 @@ jobs:
             git commit -m "Update index.html from Drive"
             git push
           fi
+          
