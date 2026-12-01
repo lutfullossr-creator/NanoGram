@@ -1,0 +1,27 @@
+name: Drive sync
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download index.html from Drive
+        run: |
+          curl -fsSL -o new.html "https://drive.usercontent.google.com/download?id=1yiRoECu6p03Jmcbm6lLPNo1a8PPAwRtc&export=download&confirm=t"
+          test $(wc -c < new.html) -gt 500000
+          grep -q "<html" new.html
+      - name: Commit if changed
+        run: |
+          if ! cmp -s new.html index.html; then
+            mv new.html index.html
+            git config user.name "drive-sync"
+            git config user.email "drive-sync@users.noreply.github.com"
+            git add index.html
+            git commit -m "Update index.html from Drive"
+            git push
+          fi
