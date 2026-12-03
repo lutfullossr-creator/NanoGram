@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Find newest index-YYYYMMDD-HHMM.html in the Drive folder
+      - name: Find newest index-YYYYMMDD-HHMM-RELEASE.html in the Drive folder
         run: |
           FOLDER=1SIXhGxUNXmIWziA8y-WVqU-B29aq3e03
           curl -fsSL -A "Mozilla/5.0" -o folder.html "https://drive.google.com/embeddedfolderview?id=$FOLDER"
@@ -20,7 +20,7 @@ jobs:
           found = {}
           for m in re.finditer(r'id="entry-([A-Za-z0-9_-]{20,})"(.*?)(?=id="entry-|$)', h, re.S):
               t = re.search(r'flip-entry-title">([^<]+)<', m.group(2))
-              if t and re.fullmatch(r'index-\d{8}-\d{4}\.html', t.group(1).strip()):
+              if t and re.fullmatch(r'index-\d{8}-\d{4}-RELEASE\.html', t.group(1).strip()):
                   found[t.group(1).strip()] = m.group(1)
           if not found:
               open('fid.txt', 'w').write('')
