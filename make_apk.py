@@ -193,11 +193,8 @@ F['app/src/main/AndroidManifest.xml'] = r"""<?xml version="1.0" encoding="utf-8"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density|keyboard|navigation">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
         </activity>
+<!--ICON_ALIASES-->
     </application>
 </manifest>
 """
@@ -207,15 +204,18 @@ F['app/src/main/java/com/lutfullo/nanogram/MainActivity.kt'] = r"""package com.l
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
@@ -234,6 +234,49 @@ class MainActivity : Activity() {
         const val HOST = "nanogrampro.netlify.app"
         const val RC_FILE = 9001
         const val RC_WEBPERM = 9003
+        const val NICONS = __NICONS__
+    }
+
+    private fun systemDark(): Boolean {
+        return (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun currentIcon(): Int {
+        for (k in 0 until NICONS) {
+            val st = packageManager.getComponentEnabledSetting(ComponentName(this, "com.lutfullo.nanogram.Icon" + k))
+            if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return k
+            if (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && k == 0) return 0
+        }
+        return 0
+    }
+
+    private fun setLauncherIcon(i: Int) {
+        if (i < 0 || i >= NICONS) return
+        try {
+            val pm = packageManager
+            // avval yangisini yoqamiz, keyin boshqalarini o'chiramiz (hech qachon 0 ta ikonka qolmasin)
+            if (pm.getComponentEnabledSetting(ComponentName(this, "com.lutfullo.nanogram.Icon" + i)) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                pm.setComponentEnabledSetting(ComponentName(this, "com.lutfullo.nanogram.Icon" + i), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+            }
+            for (k in 0 until NICONS) {
+                if (k == i) continue
+                val cn = ComponentName(this, "com.lutfullo.nanogram.Icon" + k)
+                if (pm.getComponentEnabledSetting(cn) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED || (k == 0 && pm.getComponentEnabledSetting(cn) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)) {
+                    pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                }
+            }
+        } catch (e: Exception) {}
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun setIcon(i: Int) { runOnUiThread { setLauncherIcon(i) } }
+        @JavascriptInterface fun getIcon(): Int = currentIcon()
+        @JavascriptInterface fun isDark(): Boolean = systemDark()
+    }
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        try { web?.evaluateJavascript("window.dispatchEvent(new Event('ng-sys-theme'))", null) } catch (e: Exception) {}
     }
 
     private var web: WebView? = null
@@ -288,6 +331,7 @@ class MainActivity : Activity() {
         s.setSupportMultipleWindows(false)
         s.textZoom = 100
         s.cacheMode = if (online()) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
+        w.addJavascriptInterface(Bridge(), "NanoNative")
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
 
@@ -419,6 +463,37 @@ def main():
     html = pick(['index*.html'], 'index.html')
     if not html:
         sys.exit('XATO: index.html topilmadi')
+    # --- ilova ikonkalari (NG-ICON): index.html ichidagi ICONS massividan har biri uchun launcher alias ---
+    import re
+    htxt = open(html, encoding='utf-8').read()
+    k = htxt.find("KEY='ng_icon")
+    st = htxt.rfind('var ICONS=[', 0, k) if k >= 0 else -1
+    en = htxt.find('],NAMES=', st) if st >= 0 else -1
+    uris = re.findall(r'"data:image/(\w+);base64,([A-Za-z0-9+/=]+)"', htxt[st:en]) if en > 0 else []
+    names = []
+    for i, (typ, b64) in enumerate(uris):
+        ext = 'jpg' if typ == 'jpeg' else typ
+        with open(os.path.join(icon_dir, 'ic_alias%d.%s' % (i, ext)), 'wb') as f:
+            f.write(base64.b64decode(b64))
+        names.append('ic_alias%d' % i)
+    if not names:
+        names = ['ic_launcher']
+    n = len(names)
+    al = ''
+    for i, nm in enumerate(names):
+        al += ('        <activity-alias android:name=".Icon%d" android:targetActivity=".MainActivity" android:label="NanoGram" '
+               'android:icon="@mipmap/%s" android:roundIcon="@mipmap/%s" android:enabled="%s" android:exported="true">\n'
+               '            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n'
+               '                <category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n'
+               '        </activity-alias>\n') % (i, nm, nm, 'true' if i == 0 else 'false')
+    mf = os.path.join(ROOT, 'app/src/main/AndroidManifest.xml')
+    t = open(mf, encoding='utf-8').read().replace('<!--ICON_ALIASES-->', al)
+    open(mf, 'w', encoding='utf-8').write(t)
+    kt = os.path.join(ROOT, 'app/src/main/java/com/lutfullo/nanogram/MainActivity.kt')
+    t = open(kt, encoding='utf-8').read().replace('__NICONS__', str(n))
+    open(kt, 'w', encoding='utf-8').write(t)
+    print('Ikonka aliaslari:', n)
+
     os.makedirs(os.path.join(ROOT, 'app/src/main/assets'), exist_ok=True)
     shutil.copy(html, os.path.join(ROOT, 'app/src/main/assets/index.html'))
 
