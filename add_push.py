@@ -119,7 +119,7 @@ class NGService : FirebaseMessagingService() {
             android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
             android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIC).build())
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         nm.createNotificationChannel(calls)
     }
 
