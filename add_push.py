@@ -48,6 +48,24 @@ import com.google.firebase.messaging.RemoteMessage
 object NGPush {
     val history = HashMap<String, MutableList<String>>()
 
+    fun channels(c: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(
+            NotificationChannel("messages", "Xabarlar", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(
+            NotificationChannel("activity", "Faollik (obuna, layk, javob)", NotificationManager.IMPORTANCE_DEFAULT))
+        val calls = NotificationChannel("calls", "Qo'ng'iroqlar", NotificationManager.IMPORTANCE_HIGH)
+        calls.enableVibration(true)
+        calls.vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+        calls.setSound(
+            android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+        nm.createNotificationChannel(calls)
+    }
+
     fun init(c: Context) {
         try {
             if (FirebaseApp.getApps(c).isEmpty()) {
@@ -69,6 +87,7 @@ class NGApp : Application() {
     override fun onCreate() {
         super.onCreate()
         NGPush.init(this)
+        NGPush.channels(this)
     }
 }
 
@@ -81,12 +100,35 @@ class NGBridge(private val a: Activity) {
         if (!asked) {
             asked = true
             try {
-                FirebaseMessaging.getInstance().token.addOnSuccessListener {
-                    p.edit().putString("fcm", it).apply()
-                }
+                FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { p.edit().putString("fcm", it).putString("fcm_err", "").apply() }
+                    .addOnFailureListener { p.edit().putString("fcm_err", (it.message ?: "xato").take(120)).apply() }
             } catch (e: Exception) {}
         }
         return p.getString("fcm", "") ?: ""
+    }
+
+    @JavascriptInterface
+    fun tokenError(): String = a.getSharedPreferences("ng", 0).getString("fcm_err", "") ?: ""
+
+    @JavascriptInterface
+    fun hasPermission(): Boolean =
+        (a.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
+
+    @JavascriptInterface
+    fun appVersion(): String = try {
+        a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "?"
+    } catch (e: Exception) { "?" }
+
+    @JavascriptInterface
+    fun openAppSettings() {
+        a.runOnUiThread {
+            try {
+                val i = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.packageName)
+                a.startActivity(i)
+            } catch (e: Exception) {}
+        }
     }
 
     @JavascriptInterface
@@ -106,23 +148,6 @@ class NGService : FirebaseMessagingService() {
         getSharedPreferences("ng", 0).edit().putString("fcm", token).apply()
     }
 
-    private fun channels(nm: NotificationManager) {
-        if (Build.VERSION.SDK_INT < 26) return
-        nm.createNotificationChannel(
-            NotificationChannel("messages", "Xabarlar", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(
-            NotificationChannel("activity", "Faollik (obuna, layk, javob)", NotificationManager.IMPORTANCE_DEFAULT))
-        val calls = NotificationChannel("calls", "Qo'ng'iroqlar", NotificationManager.IMPORTANCE_HIGH)
-        calls.enableVibration(true)
-        calls.vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
-        calls.setSound(
-            android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
-            android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        nm.createNotificationChannel(calls)
-    }
-
     override fun onMessageReceived(m: RemoteMessage) {
         val d = m.data
         val type = d["type"] ?: "msg"
@@ -134,7 +159,7 @@ class NGService : FirebaseMessagingService() {
         val chan = when (type) { "call" -> "calls"; "notif" -> "activity"; else -> "messages" }
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        channels(nm)
+        NGPush.channels(this)
 
         val launch = Intent(this, MainActivity::class.java)
         launch.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -242,6 +267,9 @@ dependencies {
             '    override fun onPause() {\n        inForeground = false\n        super.onPause()\n    }\n\n'
             '    override fun onResume() {\n        super.onResume()\n'
             '        inForeground = true\n'
+            '        try {\n'
+            '            if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9004)\n'
+            '        } catch (e: Exception) {}\n'
             '        try {\n'
             '            (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancelAll()\n'
             '            NGPush.history.clear()\n'
