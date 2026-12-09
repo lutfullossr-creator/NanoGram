@@ -106,49 +106,71 @@ class NGService : FirebaseMessagingService() {
         getSharedPreferences("ng", 0).edit().putString("fcm", token).apply()
     }
 
+    private fun channels(nm: NotificationManager) {
+        if (Build.VERSION.SDK_INT < 26) return
+        nm.createNotificationChannel(
+            NotificationChannel("messages", "Xabarlar", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(
+            NotificationChannel("activity", "Faollik (obuna, layk, javob)", NotificationManager.IMPORTANCE_DEFAULT))
+        val calls = NotificationChannel("calls", "Qo'ng'iroqlar", NotificationManager.IMPORTANCE_HIGH)
+        calls.enableVibration(true)
+        calls.vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+        calls.setSound(
+            android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIC).build())
+        nm.createNotificationChannel(calls)
+    }
+
     override fun onMessageReceived(m: RemoteMessage) {
-        if (MainActivity.inForeground) return
         val d = m.data
-        val chatKey = d["chatKey"] ?: return
-        val from = d["from"] ?: return
+        val type = d["type"] ?: "msg"
+        if (MainActivity.inForeground && type != "call") return
+        val chatKey = d["chatKey"] ?: (type + (d["ts"] ?: "0"))
+        val from = d["from"] ?: ""
         val name = d["name"] ?: "NanoGram"
         val body = d["body"] ?: "Yangi xabar"
+        val chan = when (type) { "call" -> "calls"; "notif" -> "activity"; else -> "messages" }
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel("messages", "Xabarlar", NotificationManager.IMPORTANCE_HIGH)
-        )
-
-        val list = NGPush.history.getOrPut(chatKey) { mutableListOf() }
-        list.add(body)
-        while (list.size > 5) list.removeAt(0)
+        channels(nm)
 
         val launch = Intent(this, MainActivity::class.java)
         launch.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        launch.putExtra("ng_from", from)
+        if (from.isNotEmpty()) launch.putExtra("ng_from", from)
         val pi = PendingIntent.getActivity(
             this, chatKey.hashCode(), launch,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val inbox = Notification.InboxStyle()
-        for (line in list) inbox.addLine(line)
-        inbox.setBigContentTitle(name)
-
-        val n = Notification.Builder(this, "messages")
+        val b = Notification.Builder(this, chan)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(name)
             .setContentText(body)
-            .setStyle(inbox)
-            .setNumber(list.size)
             .setContentIntent(pi)
             .setAutoCancel(true)
-            .setGroup("ng_msgs")
-            .setCategory(Notification.CATEGORY_MESSAGE)
-            .build()
-        nm.notify(chatKey.hashCode(), n)
+            .setCategory(
+                when (type) { "call" -> Notification.CATEGORY_CALL; "notif" -> Notification.CATEGORY_SOCIAL; else -> Notification.CATEGORY_MESSAGE })
 
-        val summary = Notification.Builder(this, "messages")
+        if (type == "call") {
+            b.setOngoing(false)
+            b.setTimeoutAfter(45000)
+            b.setFullScreenIntent(pi, true)
+            nm.notify(chatKey.hashCode(), b.build())
+            return
+        }
+
+        val list = NGPush.history.getOrPut(chatKey) { mutableListOf() }
+        list.add(body)
+        while (list.size > 5) list.removeAt(0)
+        val inbox = Notification.InboxStyle()
+        for (line in list) inbox.addLine(line)
+        inbox.setBigContentTitle(name)
+        b.setStyle(inbox).setNumber(list.size).setGroup("ng_msgs")
+        nm.notify(chatKey.hashCode(), b.build())
+
+        val summary = Notification.Builder(this, chan)
             .setSmallIcon(R.drawable.ic_stat)
             .setGroup("ng_msgs")
             .setGroupSummary(true)
@@ -193,7 +215,8 @@ dependencies {
     s = rd(root, p)
     s = rep(s, '<uses-permission android:name="android.permission.VIBRATE" />',
             '<uses-permission android:name="android.permission.VIBRATE" />\n'
-            '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />', p)
+            '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+            '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />', p)
     s = rep(s, '<application\n        android:label="NanoGram"',
             '<application\n        android:name=".NGApp"\n        android:label="NanoGram"', p)
     s = rep(s, '    </application>',
