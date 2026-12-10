@@ -10,6 +10,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Imzo kaliti (bir marta yaratiladi, keyin doim shu ishlatiladi)
+        env:
+          NG_KS_PASS: ${{ secrets.NG_KS_PASS }}
+        run: |
+          if [ -f nanogram.keystore ]; then
+            echo "Imzo kaliti mavjud, o'sha ishlatiladi"
+            exit 0
+          fi
+          if [ -z "$NG_KS_PASS" ]; then
+            echo "::error::NG_KS_PASS secret topilmadi (Settings -> Secrets and variables -> Actions)"
+            exit 1
+          fi
+          keytool -genkeypair -keystore nanogram.keystore -storetype pkcs12 -alias edi \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$NG_KS_PASS" -keypass "$NG_KS_PASS" \
+            -dname "CN=NanoGram, O=NanoGram, C=UZ"
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add nanogram.keystore
+          git commit -m "Add signing keystore (password-protected)"
+          git pull --rebase origin main
+          git push origin HEAD:main
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
