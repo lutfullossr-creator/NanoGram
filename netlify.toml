@@ -1,2 +1,19 @@
 [build]
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- index.html"
+  functions = "netlify/functions"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- index.html netlify netlify.toml"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Imzo kaliti saytdan yuklab olinmasin
+[[redirects]]
+  from = "/nanogram.keystore"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api"
+  status = 200
+  
