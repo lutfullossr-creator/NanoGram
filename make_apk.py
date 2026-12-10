@@ -505,6 +505,9 @@ def main():
                '        </activity-alias>\n') % (i, nm, nm, 'true' if i == 0 else 'false')
     mf = os.path.join(ROOT, 'app/src/main/AndroidManifest.xml')
     t = open(mf, encoding='utf-8').read().replace('<!--ICON_ALIASES-->', al)
+    # ilovaning asosiy ikonkasi (o'rnatish oynasi, sozlamalar) ham default ikonka bo'lsin
+    t = t.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/%s"' % names[0])
+    t = t.replace('android:roundIcon="@mipmap/ic_launcher"', 'android:roundIcon="@mipmap/%s"' % names[0])
     open(mf, 'w', encoding='utf-8').write(t)
     kt = os.path.join(ROOT, 'app/src/main/java/com/lutfullo/nanogram/MainActivity.kt')
     t = open(kt, encoding='utf-8').read().replace('__NICONS__', str(n))
