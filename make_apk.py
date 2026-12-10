@@ -352,8 +352,8 @@ class MainActivity : Activity() {
             }
 
             override fun onReceivedError(v: WebView?, r: WebResourceRequest?, e: WebResourceError?) {
-                if (r != null && r.isForMainFrame && v != null && !(v.url ?: "").startsWith("file:")) {
-                    v.loadUrl("file:///android_asset/index.html")
+                if (r != null && r.isForMainFrame && v != null && !offlineMode) {
+                    v.post { loadOffline() }
                 }
             }
         }
@@ -406,13 +406,30 @@ class MainActivity : Activity() {
             }
         }
 
-        w.loadUrl(URL)
+        if (online()) w.loadUrl(URL) else loadOffline()
+    }
+
+    // Oflayn: ilova nusxasini sayt manzili (origin) bilan yuklaymiz, shunda sessiya va saqlangan ma'lumotlar yo'qolmaydi
+    private var offlineMode = false
+
+    private fun loadOffline() {
+        val w = web ?: return
+        offlineMode = true
+        try {
+            val h = assets.open("index.html").bufferedReader().use { it.readText() }
+            w.loadDataWithBaseURL(URL, h, "text/html", "utf-8", URL)
+        } catch (e: Exception) {
+            w.loadUrl("file:///android_asset/index.html")
+        }
     }
 
     override fun onResume() {
         super.onResume()
         val w = web ?: return
-        if ((w.url ?: "").startsWith("file:") && online()) w.loadUrl(URL)
+        if (offlineMode && online()) {
+            offlineMode = false
+            w.loadUrl(URL)
+        }
     }
 
     override fun onActivityResult(rc: Int, res: Int, data: Intent?) {
