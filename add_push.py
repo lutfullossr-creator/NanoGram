@@ -95,6 +95,21 @@ class NGBridge(private val a: Activity) {
     private var asked = false
 
     @JavascriptInterface
+    fun googleSignIn() {
+        a.runOnUiThread {
+            try {
+                val o = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    .requestIdToken("939214320261-hpeep5rmljep94ka7k0odiop7h6u9c45.apps.googleusercontent.com")
+                    .requestEmail().build()
+                val c = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(a, o)
+                c.signOut().addOnCompleteListener { a.startActivityForResult(c.signInIntent, 9010) }
+            } catch (e: Exception) {
+                (a as? MainActivity)?.googleDone("", "err")
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun getToken(): String {
         val p = a.getSharedPreferences("ng", 0)
         if (!asked) {
@@ -153,7 +168,7 @@ class NGService : FirebaseMessagingService() {
         val type = d["type"] ?: "msg"
         if (MainActivity.inForeground && type != "call") return
         val chatKey = d["chatKey"] ?: (type + (d["ts"] ?: "0"))
-        val from = d["from"] ?: ""
+        val from = d["frm"] ?: ""
         val name = d["name"] ?: "NanoGram"
         val body = d["body"] ?: "Yangi xabar"
         val chan = when (type) { "call" -> "calls"; "notif" -> "activity"; else -> "messages" }
@@ -231,6 +246,7 @@ def run(root='android'):
 dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.1.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }
 '''
     wr(root, 'app/build.gradle.kts', s)
@@ -286,5 +302,24 @@ dependencies {
             '        web?.evaluateJavascript("window._ngOpen&&_ngOpen({chat:true,from:\'" + f.replace("\'", "") + "\'})", null)\n'
             '    }\n\n'
             '    override fun onActivityResult(', p)
+    s = rep(s, '    override fun onNewIntent(',
+            '    fun googleDone(tk: String, er: String) {\n'
+            '        web?.evaluateJavascript("window._ngGoogleResult&&_ngGoogleResult(\'" + tk + "\',\'" + er + "\')", null)\n'
+            '    }\n\n'
+            '    override fun onNewIntent(', p)
+    s = rep(s, '        super.onActivityResult(rc, res, data)\n',
+            '        super.onActivityResult(rc, res, data)\n'
+            '        if (rc == 9010) {\n'
+            '            var tk = ""\n'
+            '            var er = ""\n'
+            '            try {\n'
+            '                val acc = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(data).getResult(com.google.android.gms.common.api.ApiException::class.java)\n'
+            '                tk = acc.idToken ?: ""\n'
+            '                if (tk == "") er = "notoken"\n'
+            '            } catch (e: com.google.android.gms.common.api.ApiException) { er = "code" + e.statusCode }\n'
+            '            catch (e: Exception) { er = "err" }\n'
+            '            googleDone(tk, er)\n'
+            '            return\n'
+            '        }\n', p)
     wr(root, p, s)
     print('add_push: push qo\'shildi')
