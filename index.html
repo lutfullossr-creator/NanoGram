@@ -4660,7 +4660,7 @@ body.light-mode .im-notif { background: #fff; box-shadow: 0 4px 20px rgba(0,80,1
 <!-- SPLASH -->
 <div id="splash">
   <div class="ng-logo-wrap">
-  <img class="ngLogoImg" alt="NanoGram" draggable="false" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+  <img class="ngLogoImg" alt="NanoGram" draggable="false" style="width:116px;height:116px;border-radius:22%;object-fit:cover;display:block" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
   <div class="ng-wordmark">
     <span class="ng-wordmark-wrap">
       <span class="ng-w-nano">Nano</span><span class="ng-w-gram">Gram</span>
@@ -4684,7 +4684,7 @@ body.light-mode .im-notif { background: #fff; box-shadow: 0 4px 20px rgba(0,80,1
   <!-- KIRISH -->
   <div id="auth-landing" class="ngA-card">
     <div class="ngA-brand">
-      <div class="ngA-mark"><img class="ngLogoImg" alt="NanoGram" draggable="false" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></div>
+      <div class="ngA-mark"><img class="ngLogoImg" alt="NanoGram" draggable="false" style="width:84px;height:84px;border-radius:22%;object-fit:cover;display:block" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></div>
       <h1>NanoGram</h1>
       <p>Tez, xavfsiz va qulay messenjer</p>
     </div>
@@ -6319,6 +6319,7 @@ function loadDB(){
       if(p.currentUser) DB.currentUser=p.currentUser;
     }
   }catch(e){}
+  try{ _ngSnapRestore(); }catch(e){} /* NG-CACHE-1 */
 
   if(!window.fbDB){ _fbDataLoaded=true; window._authStateReady=true; return; }
 
@@ -6459,11 +6460,58 @@ function loadDB(){
 }
 
 // ── LOCAL CACHE ─────────────────────────────────────
+/* NG-CACHE-1 */
+function _ngClean(v,d){
+  if(v==null||typeof v==='number'||typeof v==='boolean') return v;
+  if(typeof v==='string') return v.length>1500?(v.slice(0,5)==='data:'?'':v.slice(0,1500)):v;
+  if(d>5) return null;
+  if(Array.isArray(v)) return v.slice(-60).map(function(x){return _ngClean(x,d+1)});
+  if(typeof v==='object'){ var o={}; for(var k in v){ if(k==='mediaData'||k==='dataUrl') continue; o[k]=_ngClean(v[k],d+1); } return o; }
+  return null;
+}
+function _ngSnapSave(){
+  try{
+    if(!DB.currentUser||!DB.currentUser.id) return;
+    var uid=DB.currentUser.id, cv=DB.convos||{};
+    var keys=Object.keys(cv).sort(function(a,b){return ((cv[b]&&cv[b].updatedAt)||0)-((cv[a]&&cv[a].updatedAt)||0)}).slice(0,25);
+    var msgs={}; keys.forEach(function(k){ var m=DB.messages&&DB.messages[k]; if(Array.isArray(m)&&m.length) msgs[k]=m.slice(-40); });
+    var snap={v:1,uid:uid,t:Date.now(),
+      users:_ngClean((DB.users||[]).slice(0,100),0),
+      questions:_ngClean((DB.questions||[]).slice(0,50),0),
+      convos:_ngClean(cv,0), messages:_ngClean(msgs,0),
+      groups:_ngClean(DB.groups||{},0),
+      notifs:_ngClean((DB.notifications&&DB.notifications[uid])||[],0)};
+    var j=JSON.stringify(snap);
+    if(j.length>1800000){ snap.messages={}; j=JSON.stringify(snap); }
+    localStorage.setItem('ng_snap_v1',j);
+  }catch(e){}
+}
+function _ngSnapRestore(){
+  try{
+    var j=localStorage.getItem('ng_snap_v1'); if(!j||!DB.currentUser) return false;
+    var p=JSON.parse(j); if(!p||p.uid!==DB.currentUser.id) return false;
+    if(p.users&&p.users.length) DB.users=p.users;
+    if(p.questions&&p.questions.length) DB.questions=p.questions;
+    if(p.convos) DB.convos=p.convos;
+    if(p.messages){ DB.messages=DB.messages||{}; for(var k in p.messages) if(!DB.messages[k]) DB.messages[k]=p.messages[k]; }
+    if(p.groups) DB.groups=p.groups;
+    if(p.notifs){ DB.notifications=DB.notifications||{}; DB.notifications[p.uid]=p.notifs; }
+    var me=(DB.users||[]).find(function(u){return u.id===DB.currentUser.id}); if(me&&!DB.currentUser.nick) DB.currentUser=me;
+    window._ngFromSnap=true; return true;
+  }catch(e){ return false; }
+}
+(function(){
+  var t=null; window._ngSnapSoon=function(){ clearTimeout(t); t=setTimeout(_ngSnapSave,2500); };
+  setInterval(function(){ if(document.visibilityState!=='hidden') _ngSnapSave(); },20000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') _ngSnapSave(); });
+  window.addEventListener('pagehide',_ngSnapSave);
+})();
 function _saveLocalCache(){
   try{
     const minUsers=DB.users.map(u=>({id:u.id,nick:u.nick,name:u.name,avatar:u.avatar,regTime:u.regTime,followers:u.followers,following:u.following,isAdmin:u.isAdmin,superAdmin:u.superAdmin,verified:u.verified,online:u.online}));
     localStorage.setItem('nanogramDB',JSON.stringify({currentUser:DB.currentUser,users:minUsers.slice(0,100)}));
   }catch(e){}
+  try{ window._ngSnapSoon&&window._ngSnapSoon(); }catch(e){}
 }
 
 // ── YANGI SAVOLLAR REAL-TIME ─────────────────────────
@@ -8263,16 +8311,28 @@ async function cleanBase64FromFirebase(){
 function runSplash(){
   // Animatsiya ~2.1s da tugaydi, keyin Firebase tayyorligini kutyapmiz
   setTimeout(()=>{
-    if(_fbDataLoaded){ _splashProceed(); return; }
+    /* NG-FAST-2 */ if(_fbDataLoaded||DB.currentUser||!navigator.onLine){ _splashProceed(); return; }
     let waited=0;
     const waitIv=setInterval(()=>{
       waited+=100;
-      if(_fbDataLoaded||waited>10000){ clearInterval(waitIv); _splashProceed(); }
+      if(_fbDataLoaded||waited>4000){ clearInterval(waitIv); _splashProceed(); }
     },100);
   }, 600);
 }
 
 // Splash dan keyin: Firebase Auth va data tayyor bo'lguncha kut
+/* NG-FIX-15 */
+function _ngDecide(){
+  if(DB.currentUser){ showApp(); return; }
+  var u=null; try{ u=window.fbAuth&&window.fbAuth.currentUser; }catch(e){}
+  if(u&&!u.isAnonymous&&navigator.onLine){
+    var w=0, iv=setInterval(function(){
+      w+=100;
+      if(DB.currentUser){ clearInterval(iv); showApp(); }
+      else if(w>5000){ clearInterval(iv); showAuth(); }
+    },100);
+  } else showAuth();
+}
 function _splashProceed(){
   const splash = document.getElementById('splash');
   if(!splash) return;
@@ -8280,15 +8340,15 @@ function _splashProceed(){
   setTimeout(()=>{
     splash.style.display='none';
     // Auth state ham tayyor bo'lguncha kut (max 3s)
-    if(window._authStateReady || !window.fbAuth){
-      if(DB.currentUser) showApp(); else showAuth();
+    if(window._authStateReady || !window.fbAuth || DB.currentUser || !navigator.onLine){
+      _ngDecide();
     } else {
       let w=0;
       const iv=setInterval(()=>{
         w+=100;
         if(window._authStateReady || w>3000){
           clearInterval(iv);
-          if(DB.currentUser) showApp(); else showAuth();
+          _ngDecide();
         }
       },100);
     }
@@ -8352,6 +8412,21 @@ async function doNickPassLogin(){
       if(val){ const uid=Object.keys(val)[0]; foundUser=val[uid]; }
     }
     if(!foundUser) foundUser=(DB.users||[]).find(u=>u.nick&&u.nick.toLowerCase()===nick)||null;
+    /* NG-NICK-1 */
+    if(!foundUser&&window.fbDB){
+      try{ const key=window._nickKey?window._nickKey(rawNick):'';
+        if(key){ const uid=(await window.fbDB.ref('tx_nicks/'+key).once('value')).val();
+          if(uid){ const pr=(await window.fbDB.ref('tx_users/'+uid).once('value')).val(); if(pr) foundUser=pr; } } }catch(e){}
+    }
+    if(!foundUser&&window.fbDB){
+      const at=rawNick.startsWith('@')?rawNick:('@'+rawNick), low=at.toLowerCase();
+      const bare=at.slice(1), cap=bare.slice(0,1).toUpperCase()+bare.slice(1).toLowerCase();
+      const vars=[at, '@'+cap, bare, bare.toLowerCase(), cap].filter(function(v,i,a){return v!==nick&&a.indexOf(v)===i});
+      for(const v of vars){
+        try{ const sn=await window.fbDB.ref('tx_users').orderByChild('nick').equalTo(v).limitToFirst(1).once('value'); const vl=sn.val();
+          if(vl){ foundUser=vl[Object.keys(vl)[0]]; break; } }catch(e){}
+      }
+    }
     if(!foundUser){ if(errEl) errEl.textContent='Bu nik topilmadi. Emaildan foydalaning.'; if(btn){btn.disabled=false;btn.textContent='Kirish';} return; }
     if(!foundUser.email){ if(errEl) errEl.textContent=_ngt('ngx_22'); if(btn){btn.disabled=false;btn.textContent='Kirish';} return; }
     await fbAuth.signInWithEmailAndPassword(foundUser.email, pass);
@@ -13461,6 +13536,15 @@ async function _handleGoogleUser(fbUser){
   }
 }
 
+/* NG-GOOGLE-1 */
+function _ngNativeGoogle(){ return (typeof NGNative!=='undefined'&&NGNative&&typeof NGNative.googleSignIn==='function'); }
+function _ngGoogleToken(){
+  return new Promise(function(res,rej){
+    var done=false, to=setTimeout(function(){ if(!done){ done=true; rej(new Error('code12501')); } },180000);
+    window._ngGoogleResult=function(t,e){ if(done) return; done=true; clearTimeout(to); if(t) res(t); else rej(new Error(e||'code12501')); };
+    try{ NGNative.googleSignIn(); }catch(e){ done=true; clearTimeout(to); rej(e); }
+  });
+}
 async function doGoogleLogin(){
   const b=document.getElementById('au-google-btn'); if(b&&b.disabled) return;
   if(b) b.disabled=true;
@@ -13476,6 +13560,9 @@ async function doGoogleLogin(){
       const r=await FA.signInWithGoogle();
       const idt=r&&r.credential&&r.credential.idToken;
       if(!idt) throw new Error('no idToken');
+      result=await fbAuth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idt));
+    } else if(_ngNativeGoogle()){
+      const idt=await _ngGoogleToken();
       result=await fbAuth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idt));
     } else result = await fbAuth.signInWithPopup(provider);
     await _handleGoogleUser(result.user);
@@ -13963,7 +14050,8 @@ async function doDeleteAccount(){
   try{
     if(isGoogle){
       const provider = new firebase.auth.GoogleAuthProvider();
-      await fbAuth.currentUser.reauthenticateWithPopup(provider);
+      if(_ngNativeGoogle()){ const idt=await _ngGoogleToken(); await fbAuth.currentUser.reauthenticateWithCredential(firebase.auth.GoogleAuthProvider.credential(idt)); }
+      else await fbAuth.currentUser.reauthenticateWithPopup(provider);
     } else {
       const cred = firebase.auth.EmailAuthProvider.credential(u.email, pass);
       await fbAuth.currentUser.reauthenticateWithCredential(cred);
@@ -23470,5 +23558,20 @@ body.light-mode #auth-page .ngA-bg i{opacity:.22}
     return g.apply(this,arguments);
   };
 })();</script>
+
+<script id="ng-cache-js">
+/* NG-CACHE-1: showApp keshdan darhol chizadi (tarmoq kutilmaydi) */
+(function(){
+  var o=window.showApp; if(typeof o!=='function'||o.__ngc) return;
+  window.showApp=function(){
+    var r=o.apply(this,arguments);
+    if(window._ngFromSnap&&!(typeof _fbDataLoaded!=='undefined'&&_fbDataLoaded)){
+      ['renderQuestions','renderUsers','renderChats','updateStats','updateNotifBadge','updateHomeNotifSummary','renderHomeLatestQ','renderProfile'].forEach(function(f){ try{ if(typeof window[f]==='function') window[f](); }catch(e){} });
+    }
+    return r;
+  };
+  window.showApp.__ngc=1;
+})();
+</script>
 </body>
 </html>
