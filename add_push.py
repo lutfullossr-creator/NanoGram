@@ -38,6 +38,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.net.Uri
 import android.webkit.JavascriptInterface
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -111,6 +112,63 @@ class NGBridge(private val a: Activity) {
     }
 
     @JavascriptInterface
+    fun installApk(url: String, name: String) {
+        if (!url.startsWith("https://github.com/lutfullossr-creator/NanoGram/releases/")) return
+        val m = a as MainActivity
+        a.runOnUiThread {
+            if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
+                try {
+                    a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName)))
+                } catch (e: Exception) {}
+                m.jsRun("window.ediDl&&ediDl('perm')")
+                return@runOnUiThread
+            }
+            m.jsRun("window.ediDl&&ediDl('start')")
+            Thread {
+                try {
+                    val f = java.io.File(a.cacheDir, "update.apk")
+                    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    c.connectTimeout = 15000
+                    c.readTimeout = 30000
+                    c.instanceFollowRedirects = true
+                    val total = c.contentLengthLong
+                    var got = 0L
+                    var last = -1
+                    c.inputStream.use { ins ->
+                        f.outputStream().use { o ->
+                            val b = ByteArray(32768)
+                            while (true) {
+                                val n = ins.read(b)
+                                if (n < 0) break
+                                o.write(b, 0, n)
+                                got += n
+                                if (total > 0) {
+                                    val pc = (got * 100 / total).toInt()
+                                    if (pc != last) { last = pc; m.jsRun("window.ediDl&&ediDl('p:" + pc + "')") }
+                                }
+                            }
+                        }
+                    }
+                    if (f.length() < 100000) throw Exception("fayl kichik")
+                    a.runOnUiThread {
+                        try {
+                            m.jsRun("window.ediDl&&ediDl('install')")
+                            val i = Intent(Intent.ACTION_VIEW)
+                            i.setDataAndType(Uri.parse("content://com.lutfullo.nanogram.apk/update.apk"), "application/vnd.android.package-archive")
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            a.startActivity(i)
+                        } catch (e: Exception) {
+                            m.jsRun("window.ediDl&&ediDl('error:" + (e.message ?: "xato").replace("'", "").take(60) + "')")
+                        }
+                    }
+                } catch (e: Exception) {
+                    m.jsRun("window.ediDl&&ediDl('error:" + (e.message ?: "xato").replace("'", "").take(60) + "')")
+                }
+            }.start()
+        }
+    }
+
+    @JavascriptInterface
     fun getToken(): String {
         val p = a.getSharedPreferences("ng", 0)
         if (!asked) {
@@ -159,6 +217,22 @@ class NGBridge(private val a: Activity) {
             }
         }
     }
+}
+
+class NGApkProvider : android.content.ContentProvider() {
+    private fun f() = java.io.File(context!!.cacheDir, "update.apk")
+    override fun onCreate() = true
+    override fun query(u: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): android.database.Cursor? {
+        val c = android.database.MatrixCursor(arrayOf("_display_name", "_size"))
+        c.addRow(arrayOf<Any>("NanoGram.apk", f().length()))
+        return c
+    }
+    override fun getType(u: Uri): String? = "application/vnd.android.package-archive"
+    override fun insert(u: Uri, v: android.content.ContentValues?): Uri? = null
+    override fun delete(u: Uri, s: String?, a: Array<String>?): Int = 0
+    override fun update(u: Uri, v: android.content.ContentValues?, s: String?, a: Array<String>?): Int = 0
+    override fun openFile(u: Uri, m: String): android.os.ParcelFileDescriptor? =
+        android.os.ParcelFileDescriptor.open(f(), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
 }
 
 class NGService : FirebaseMessagingService() {
@@ -274,10 +348,12 @@ dependencies {
     s = rep(s, '<uses-permission android:name="android.permission.VIBRATE" />',
             '<uses-permission android:name="android.permission.VIBRATE" />\n'
             '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
-            '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />', p)
+            '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n'
+            '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />', p)
     s = rep(s, '<application\n        android:label="NanoGram"',
             '<application\n        android:name=".NGApp"\n        android:label="NanoGram"', p)
     s = rep(s, '    </application>',
+            '        <provider android:name=".NGApkProvider" android:authorities="com.lutfullo.nanogram.apk" android:exported="false" android:grantUriPermissions="true" />\n'
             '        <service android:name=".NGService" android:exported="false">\n'
             '            <intent-filter>\n'
             '                <action android:name="com.google.firebase.MESSAGING_EVENT" />\n'
@@ -328,6 +404,7 @@ dependencies {
             '    }\n\n'
             '    override fun onActivityResult(', p)
     s = rep(s, '    override fun onNewIntent(',
+            '    fun jsRun(s: String) { runOnUiThread { web?.evaluateJavascript(s, null) } }\n'
             '    fun googleDone(tk: String, er: String) {\n'
             '        web?.evaluateJavascript("window._ngGoogleResult&&_ngGoogleResult(\'" + tk + "\',\'" + er + "\')", null)\n'
             '    }\n\n'
