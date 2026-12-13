@@ -47,6 +47,7 @@ import com.google.firebase.messaging.RemoteMessage
 
 object NGPush {
     val history = HashMap<String, MutableList<String>>()
+    @Volatile var pendingCall: String? = null
 
     fun channels(c: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -124,6 +125,9 @@ class NGBridge(private val a: Activity) {
     }
 
     @JavascriptInterface
+    fun takeCall(): String { val v = NGPush.pendingCall ?: ""; NGPush.pendingCall = null; return v }
+
+    @JavascriptInterface
     fun tokenError(): String = a.getSharedPreferences("ng", 0).getString("fcm_err", "") ?: ""
 
     @JavascriptInterface
@@ -194,9 +198,22 @@ class NGService : FirebaseMessagingService() {
                 when (type) { "call" -> Notification.CATEGORY_CALL; "notif" -> Notification.CATEGORY_SOCIAL; else -> Notification.CATEGORY_MESSAGE })
 
         if (type == "call") {
-            b.setOngoing(false)
+            val cid = (d["callId"] ?: "").replace("'", "")
+            fun mk(act: String, rc: Int): PendingIntent {
+                val i = Intent(this, MainActivity::class.java)
+                i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                i.putExtra("ng_call", act)
+                i.putExtra("ng_cid", cid)
+                return PendingIntent.getActivity(this, chatKey.hashCode() + rc, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            }
+            val opn = mk("open", 3)
+            b.setContentIntent(opn)
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), "Javob berish", mk("answer", 1)).build())
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), "Rad etish", mk("decline", 2)).build())
+            b.setOngoing(true)
+            b.setAutoCancel(false)
             b.setTimeoutAfter(45000)
-            b.setFullScreenIntent(pi, true)
+            b.setFullScreenIntent(opn, true)
             nm.notify(chatKey.hashCode(), b.build())
             return
         }
@@ -290,14 +307,22 @@ dependencies {
             '            (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancelAll()\n'
             '            NGPush.history.clear()\n'
             '        } catch (e: Exception) {}\n', p)
-    s = rep(s, '        w.loadUrl(URL)\n',
+    s = rep(s, '        if (online()) w.loadUrl(URL) else loadOffline()\n',
             '        w.addJavascriptInterface(NGBridge(this), "NGNative")\n'
+            '        intent?.getStringExtra("ng_call")?.let { NGPush.pendingCall = it + ":" + (intent?.getStringExtra("ng_cid") ?: "") }\n'
             '        val from = intent?.getStringExtra("ng_from")\n'
             '        val q = if (from != null) "?open=" + Uri.encode("{\\"chat\\":true,\\"from\\":\\"" + from.replace("\\"", "") + "\\"}") else ""\n'
-            '        w.loadUrl(URL + q)\n', p)
+            '        if (online()) w.loadUrl(URL + q) else loadOffline()\n', p)
     s = rep(s, '    override fun onActivityResult(',
             '    override fun onNewIntent(i: Intent?) {\n'
             '        super.onNewIntent(i)\n'
+            '        val ca = i?.getStringExtra("ng_call")\n'
+            '        if (ca != null) {\n'
+            '            val cid = (i?.getStringExtra("ng_cid") ?: "").replace("\'", "")\n'
+            '            NGPush.pendingCall = ca + ":" + cid\n'
+            '            web?.evaluateJavascript("window._ngCallIntent&&_ngCallIntent(\'" + ca + "\',\'" + cid + "\')", null)\n'
+            '            return\n'
+            '        }\n'
             '        val f = i?.getStringExtra("ng_from") ?: return\n'
             '        web?.evaluateJavascript("window._ngOpen&&_ngOpen({chat:true,from:\'" + f.replace("\'", "") + "\'})", null)\n'
             '    }\n\n'
