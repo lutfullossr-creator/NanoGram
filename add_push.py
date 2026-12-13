@@ -47,7 +47,155 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 object NGPush {
-    val history = HashMap<String, MutableList<String>>()
+    val history = HashMap<String, MutableList<NGMsg>>()
+    val meta = HashMap<String, Array<String>>()
+    val avatars = HashMap<String, android.graphics.Bitmap?>()
+
+    fun circle(src: android.graphics.Bitmap): android.graphics.Bitmap {
+        val n = 128
+        val sc = android.graphics.Bitmap.createScaledBitmap(src, n, n, true)
+        val o = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(o)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        cv.drawCircle(n / 2f, n / 2f, n / 2f, p)
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        cv.drawBitmap(sc, 0f, 0f, p)
+        return o
+    }
+
+    fun letterAvatar(name: String): android.graphics.Bitmap {
+        val n = 128
+        val o = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(o)
+        val cols = intArrayOf(0xFF0A84FF.toInt(), 0xFF30B0C7.toInt(), 0xFF34C759.toInt(), 0xFFFF9F0A.toInt(), 0xFFFF375F.toInt(), 0xFFAF52DE.toInt(), 0xFF5E5CE6.toInt())
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.color = cols[Math.abs(name.hashCode()) % cols.size]
+        cv.drawCircle(n / 2f, n / 2f, n / 2f, p)
+        p.color = android.graphics.Color.WHITE
+        p.textSize = 64f
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        p.isFakeBoldText = true
+        val ch = (name.trim().firstOrNull() ?: 'N').uppercaseChar().toString()
+        cv.drawText(ch, n / 2f, n / 2f + 22f, p)
+        return o
+    }
+
+    fun avatar(photo: String, name: String): android.graphics.Bitmap {
+        if (photo.startsWith("https://")) {
+            try {
+                val c = java.net.URL(photo).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 4000
+                c.readTimeout = 4000
+                val bmp = c.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+                if (bmp != null) return circle(bmp)
+            } catch (e: Exception) {}
+        }
+        return letterAvatar(name)
+    }
+
+    fun build(c: Context, ck: String, type: String, quiet: Boolean): Notification {
+        val m = meta[ck] ?: arrayOf("NanoGram", "0", "")
+        val name = m[0]
+        val group = m[1] == "1"
+        val from = m[2]
+        val chan = if (type == "notif") "activity" else "messages"
+        val launch = Intent(c, MainActivity::class.java)
+        launch.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        if (from.isNotEmpty()) launch.putExtra("ng_from", from)
+        val pi = PendingIntent.getActivity(c, ck.hashCode(), launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val b = Notification.Builder(c, chan)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setShowWhen(true)
+            .setOnlyAlertOnce(quiet)
+            .setCategory(if (type == "notif") Notification.CATEGORY_SOCIAL else Notification.CATEGORY_MESSAGE)
+        val av = avatars[ck]
+        if (av != null) b.setLargeIcon(av)
+        val list = history[ck] ?: mutableListOf()
+        val last = list.lastOrNull()
+        b.setContentTitle(name)
+        if (last != null) { b.setContentText(last.t); b.setWhen(last.ts) }
+        if (type == "msg" || type == "gmsg") {
+            val st = Notification.MessagingStyle("Siz")
+            if (group) st.setConversationTitle(name)
+            for (x in list) st.addMessage(x.t, x.ts, x.who as CharSequence?)
+            b.setStyle(st).setGroup("ng_msgs")
+            val ri = android.app.RemoteInput.Builder("ng_reply").setLabel("Javob yozing\u2026").build()
+            val ri2 = Intent(c, NGReplyReceiver::class.java)
+            ri2.putExtra("ck", ck)
+            val fl = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            val rpi = PendingIntent.getBroadcast(c, ck.hashCode() + 7, ri2, fl)
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_stat), "Javob berish", rpi)
+                .addRemoteInput(ri).setAllowGeneratedReplies(true).build())
+        } else {
+            b.setStyle(Notification.BigTextStyle().bigText(last?.t ?: ""))
+        }
+        return b.build()
+    }
+
+    fun show(c: Context, ck: String, type: String, name: String, body: String, av: android.graphics.Bitmap?, ts: Long, from: String) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        channels(c)
+        var who: String? = name
+        var text = body
+        if (type == "gmsg") {
+            val i = body.indexOf(": ")
+            if (i > 0) { who = body.substring(0, i); text = body.substring(i + 2) }
+        }
+        meta[ck] = arrayOf(name, if (type == "gmsg") "1" else "0", from)
+        avatars[ck] = av
+        val list = history.getOrPut(ck) { mutableListOf() }
+        list.add(NGMsg(text, ts, who))
+        while (list.size > 8) list.removeAt(0)
+        nm.notify(ck.hashCode(), build(c, ck, type, false))
+        if (type == "msg" || type == "gmsg") {
+            val summary = Notification.Builder(c, "messages")
+                .setSmallIcon(R.drawable.ic_stat)
+                .setGroup("ng_msgs")
+                .setGroupSummary(true)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(0, summary)
+        }
+    }
+
+    fun quickSend(c: Context, ck: String, txt: String) {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.post {
+            var fin = false
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val type = if (ck.startsWith("g_")) "gmsg" else "msg"
+            var wv: android.webkit.WebView? = null
+            fun finish(ok: Boolean) {
+                if (fin) return
+                fin = true
+                val list = history.getOrPut(ck) { mutableListOf() }
+                if (ok) list.add(NGMsg(txt, System.currentTimeMillis(), null))
+                else list.add(NGMsg("\u26A0\uFE0F Yuborilmadi. Ilovani ochib qayta yuboring.", System.currentTimeMillis(), "NanoGram"))
+                try { nm.notify(ck.hashCode(), build(c, ck, type, true)) } catch (e: Exception) {}
+                try { wv?.destroy() } catch (e: Exception) {}
+                wv = null
+            }
+            try {
+                val w = android.webkit.WebView(c)
+                wv = w
+                w.settings.javaScriptEnabled = true
+                w.settings.domStorageEnabled = true
+                w.settings.databaseEnabled = true
+                w.addJavascriptInterface(NGQR { ok -> h.post { finish(ok) } }, "NGQR")
+                w.webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onPageFinished(v: android.webkit.WebView?, u: String?) {
+                        val q = org.json.JSONObject.quote(txt)
+                        val k = org.json.JSONObject.quote(ck)
+                        v?.evaluateJavascript("window._ngQuickReply&&_ngQuickReply(" + k + "," + q + ")", null)
+                    }
+                }
+                w.loadUrl(MainActivity.URL)
+                h.postDelayed({ finish(false) }, 30000)
+            } catch (e: Exception) { finish(false) }
+        }
+    }
     @Volatile var pendingCall: String? = null
 
     fun channels(c: Context) {
@@ -292,22 +440,25 @@ class NGService : FirebaseMessagingService() {
             return
         }
 
-        val list = NGPush.history.getOrPut(chatKey) { mutableListOf() }
-        list.add(body)
-        while (list.size > 5) list.removeAt(0)
-        val inbox = Notification.InboxStyle()
-        for (line in list) inbox.addLine(line)
-        inbox.setBigContentTitle(name)
-        b.setStyle(inbox).setNumber(list.size).setGroup("ng_msgs")
-        nm.notify(chatKey.hashCode(), b.build())
+        val photo = d["photo"] ?: ""
+        val av = NGPush.avatar(photo, name)
+        NGPush.show(this, chatKey, type, name, body, av, d["ts"]?.toLongOrNull() ?: System.currentTimeMillis(), from)
+    }
+}
 
-        val summary = Notification.Builder(this, chan)
-            .setSmallIcon(R.drawable.ic_stat)
-            .setGroup("ng_msgs")
-            .setGroupSummary(true)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(0, summary)
+class NGMsg(val t: String, val ts: Long, val who: String?)
+
+class NGQR(private val cb: (Boolean) -> Unit) {
+    @JavascriptInterface
+    fun done(ok: Boolean) { cb(ok) }
+}
+
+class NGReplyReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        val ck = i.getStringExtra("ck") ?: return
+        val txt = android.app.RemoteInput.getResultsFromIntent(i)?.getCharSequence("ng_reply")?.toString()?.trim() ?: return
+        if (txt.isEmpty()) return
+        NGPush.quickSend(c.applicationContext, ck, txt)
     }
 }
 '''
@@ -353,6 +504,7 @@ dependencies {
     s = rep(s, '<application\n        android:label="NanoGram"',
             '<application\n        android:name=".NGApp"\n        android:label="NanoGram"', p)
     s = rep(s, '    </application>',
+            '        <receiver android:name=".NGReplyReceiver" android:exported="false" />\n'
             '        <provider android:name=".NGApkProvider" android:authorities="com.lutfullo.nanogram.apk" android:exported="false" android:grantUriPermissions="true" />\n'
             '        <service android:name=".NGService" android:exported="false">\n'
             '            <intent-filter>\n'
