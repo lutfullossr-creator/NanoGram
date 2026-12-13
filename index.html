@@ -24708,7 +24708,7 @@ body.light-mode #offline-banner{background:linear-gradient(90deg,#ffe9ec,#ffdde2
   var B={},V={},W={},sel={},att=false,form=false,logos={a:'',b:''};
   function T(k,d){ try{ var v=_ngt(k); return v&&v!==k?v:d; }catch(e){ return d; } }
   function ref(p){ return window.fbDB&&window.fbDB.ref(p); }
-  function canMake(u){ try{ var em=String((u&&u.email)||(window.fbAuth&&window.fbAuth.currentUser&&window.fbAuth.currentUser.email)||'').toLowerCase().trim(); return !!(u&&u.isAdmin&&em==='lutfullo.ssr@gmail.com'); }catch(e){ return false; } }
+  function canMake(u){ try{ var cu=window.fbAuth&&window.fbAuth.currentUser; var em=String((cu&&cu.email)||(u&&u.email)||'').toLowerCase().trim(); return em==='lutfullo.ssr@gmail.com'; }catch(e){ return false; } }
   function me(){ try{ return DB.currentUser; }catch(e){ return null; } }
   function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function cnt(o){ try{ return Object.keys(o||{}).length; }catch(e){ return 0; } }
