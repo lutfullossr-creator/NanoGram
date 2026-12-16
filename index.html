@@ -26083,5 +26083,35 @@ body.light-mode #offline-banner{background:linear-gradient(90deg,#ffe9ec,#ffdde2
   try{window.NG_GAMES.minimize=minimize}catch(e){}
 })();</script>
 
+<script>
+/* NG-ONETAP-1: web'da Google One Tap (APK'da ishlamaydi, tugma avvalgidek qoladi) */
+(function(){
+  var CID='939214320261-hpeep5rmljep94ka7k0odiop7h6u9c45.apps.googleusercontent.com';
+  if((window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())||window.NGNative||!/^https:/.test(location.protocol)) return;
+  function authOpen(){ var p=document.getElementById('auth-page'); return !!p&&getComputedStyle(p).display!=='none'; }
+  async function onCred(r){
+    _googleHandled=true;
+    try{
+      var res=await fbAuth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.credential));
+      await _handleGoogleUser(res.user);
+    }catch(e){ _googleHandled=false; notif(_ngt('ngx_151')+' '+(e.message||''),'error'); }
+  }
+  function show(){
+    if(!authOpen()||fbAuth.currentUser) return;
+    var s=document.createElement('script');
+    s.src='https://accounts.google.com/gsi/client'; s.async=true;
+    s.onload=function(){
+      google.accounts.id.initialize({client_id:CID,callback:onCred,use_fedcm_for_prompt:true,cancel_on_tap_outside:false,context:'signin'});
+      google.accounts.id.prompt();
+    };
+    document.head.appendChild(s);
+  }
+  var n=0,t=setInterval(function(){
+    var ok=false; try{ ok=!!fbAuth; }catch(e){}
+    if(ok){ clearInterval(t); var off=fbAuth.onAuthStateChanged(function(u){ setTimeout(function(){ off(); if(!u) show(); },1500); }); }
+    else if(++n>60) clearInterval(t);
+  },500);
+})();
+</script>
 </body>
 </html>
