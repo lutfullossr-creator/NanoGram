@@ -230,8 +230,8 @@ import android.widget.EditText
 
 class MainActivity : Activity() {
     companion object {
-        const val URL = "https://nanogrampro.netlify.app/"
-        const val HOST = "nanogrampro.netlify.app"
+        const val URL = "https://nanogram.pages.dev/"
+        const val HOST = "nanogram.pages.dev"
         const val RC_FILE = 9001
         const val RC_WEBPERM = 9003
         const val NICONS = __NICONS__
