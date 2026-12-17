@@ -173,6 +173,7 @@ F['app/src/main/AndroidManifest.xml'] = r"""<?xml version="1.0" encoding="utf-8"
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -197,6 +198,296 @@ F['app/src/main/AndroidManifest.xml'] = r"""<?xml version="1.0" encoding="utf-8"
 <!--ICON_ALIASES-->
     </application>
 </manifest>
+"""
+
+F['app/src/main/java/com/lutfullo/nanogram/NGDl.kt'] = r"""package com.lutfullo.nanogram
+
+import android.app.DownloadManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.CookieManager
+import android.webkit.MimeTypeMap
+import org.json.JSONObject
+import java.io.File
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+
+// Ilova ichida yuklash: Yuklashlar/NanoGram papkasiga saqlaydi, bildirishnomada logo + progress ko'rsatadi.
+// Yuborish (serverga yuklash) progressini ham bildirishnomada ko'rsatadi.
+object NGDl {
+    const val CH = "ng_files"
+    private val cancelled = ConcurrentHashMap<String, Boolean>()
+    private var logoBmp: Bitmap? = null
+
+    private fun nid(id: String): Int = 100000 + ((id.hashCode() and 0x7fffffff) % 800000)
+
+    private fun channel(c: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CH) == null) {
+            val ch = NotificationChannel(CH, "Yuklash va yuborish", NotificationManager.IMPORTANCE_LOW)
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+        }
+    }
+
+    private fun logo(c: Context): Bitmap? {
+        if (logoBmp == null) {
+            try { logoBmp = BitmapFactory.decodeResource(c.resources, c.applicationInfo.icon) } catch (e: Throwable) {}
+        }
+        return logoBmp
+    }
+
+    private fun fmt(b: Long): String {
+        if (b < 1024L) return b.toString() + " B"
+        if (b < 1048576L) return String.format("%.1f KB", b / 1024.0)
+        return String.format("%.1f MB", b / 1048576.0)
+    }
+
+    private fun post(c: Context, id: String, title: String, text: String, pct: Int, mode: String, open: PendingIntent?, timeout: Long) {
+        try {
+            channel(c)
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val b = Notification.Builder(c, CH)
+                .setSmallIcon(R.drawable.ic_ngdl)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_PROGRESS)
+            val lg = logo(c)
+            if (lg != null) b.setLargeIcon(lg)
+            if (mode == "run") {
+                b.setOngoing(true)
+                b.setTimeoutAfter(900000L)
+                if (pct < 0) b.setProgress(0, 0, true) else b.setProgress(100, pct, false)
+            } else {
+                b.setOngoing(false)
+                b.setAutoCancel(true)
+                if (timeout > 0L) b.setTimeoutAfter(timeout)
+            }
+            val launch = Intent(c, MainActivity::class.java)
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val pi = open ?: PendingIntent.getActivity(c, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            b.setContentIntent(pi)
+            nm.notify(nid(id), b.build())
+        } catch (e: Throwable) {}
+    }
+
+    private fun clearNotif(c: Context, id: String) {
+        try { (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(nid(id)) } catch (e: Throwable) {}
+    }
+
+    private fun cleanName(n0: String): String {
+        var n = n0.trim().map { ch -> if (ch.code < 32 || "\\/:*?\"<>|".indexOf(ch) >= 0) '_' else ch }.joinToString("")
+        if (n.isEmpty()) n = "NanoGram_" + System.currentTimeMillis()
+        if (n.length > 100) {
+            val dot = n.lastIndexOf('.')
+            n = if (dot > 0 && n.length - dot <= 8) n.substring(0, 90) + n.substring(dot) else n.substring(0, 100)
+        }
+        return n
+    }
+
+    private fun fixExt(n: String, mime: String): String {
+        val dot = n.lastIndexOf('.')
+        if (dot > 0 && n.length - dot <= 6) return n
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: return n
+        return n + "." + ext
+    }
+
+    private fun pickMime(m0: String, ct: String?, name: String): String {
+        if (m0.isNotBlank() && m0 != "application/octet-stream") return m0
+        val c = (ct ?: "").substringBefore(';').trim()
+        if (c.isNotEmpty() && c != "application/octet-stream" && c != "binary/octet-stream") return c
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    }
+
+    private fun save(c: Context, name: String, mime: String, writer: (OutputStream) -> Unit): Uri {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val rs = c.contentResolver
+            val cv = ContentValues()
+            cv.put(MediaStore.Downloads.DISPLAY_NAME, name)
+            cv.put(MediaStore.Downloads.MIME_TYPE, mime)
+            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/NanoGram")
+            cv.put(MediaStore.Downloads.IS_PENDING, 1)
+            val uri = rs.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw Exception("saqlab bo'lmadi")
+            try {
+                val os = rs.openOutputStream(uri) ?: throw Exception("fayl ochilmadi")
+                os.use { writer(it) }
+                val done = ContentValues()
+                done.put(MediaStore.Downloads.IS_PENDING, 0)
+                rs.update(uri, done, null, null)
+            } catch (t: Throwable) {
+                try { rs.delete(uri, null, null) } catch (e: Throwable) {}
+                throw t
+            }
+            return uri
+        }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "NanoGram")
+        dir.mkdirs()
+        var f = File(dir, name)
+        var i = 1
+        val dot = name.lastIndexOf('.')
+        while (f.exists()) {
+            val nn = if (dot > 0) name.substring(0, dot) + " (" + i + ")" + name.substring(dot) else name + " (" + i + ")"
+            f = File(dir, nn)
+            i++
+        }
+        try {
+            f.outputStream().use { writer(it) }
+        } catch (t: Throwable) {
+            try { f.delete() } catch (e: Throwable) {}
+            throw t
+        }
+        return try {
+            val dm = c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val did = dm.addCompletedDownload(f.name, "NanoGram", true, mime, f.absolutePath, f.length(), false)
+            dm.getUriForDownloadedFile(did) ?: Uri.fromFile(f)
+        } catch (e: Throwable) {
+            Uri.fromFile(f)
+        }
+    }
+
+    private fun openIntent(uri: Uri, mime: String): Intent {
+        val i = Intent(Intent.ACTION_VIEW)
+        i.setDataAndType(uri, mime)
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        return i
+    }
+
+    private fun finish(c: Context, id: String, fname: String, uri: Uri, mime: String, emit: (JSONObject) -> Unit) {
+        val pi = PendingIntent.getActivity(c, nid(id), openIntent(uri, mime), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        post(c, id, fname, "Yuklab olindi \u00B7 ochish uchun bosing", 100, "done", pi, 0L)
+        emit(JSONObject().put("id", id).put("s", "done").put("name", fname).put("uri", uri.toString()).put("mime", mime))
+    }
+
+    private fun fail(c: Context, id: String, name: String, e: Throwable, emit: (JSONObject) -> Unit) {
+        val msg = (e.message ?: "xato").take(60)
+        post(c, id, name, "Yuklab bo'lmadi: " + msg, 0, "fail", null, 20000L)
+        emit(JSONObject().put("id", id).put("s", "error").put("err", msg))
+    }
+
+    fun download(c: Context, id: String, url: String, name0: String, mime0: String, ua: String, emit: (JSONObject) -> Unit) {
+        cancelled.remove(id)
+        Thread {
+            val name = cleanName(name0)
+            emit(JSONObject().put("id", id).put("s", "start").put("name", name))
+            post(c, id, name, "Yuklab olinmoqda\u2026", -1, "run", null, 0L)
+            var conn: HttpURLConnection? = null
+            try {
+                val cn = URL(url).openConnection() as HttpURLConnection
+                conn = cn
+                cn.connectTimeout = 15000
+                cn.readTimeout = 30000
+                cn.instanceFollowRedirects = true
+                if (ua.isNotEmpty()) cn.setRequestProperty("User-Agent", ua)
+                val ck = try { CookieManager.getInstance().getCookie(url) } catch (e: Throwable) { null }
+                if (!ck.isNullOrEmpty()) cn.setRequestProperty("Cookie", ck)
+                val code = cn.responseCode
+                if (code < 200 || code >= 300) throw Exception("HTTP " + code)
+                val total = cn.contentLengthLong
+                val mime = pickMime(mime0, cn.contentType, name)
+                val fname = fixExt(name, mime)
+                var got = 0L
+                var lastPct = -2
+                var lastT = 0L
+                val uri = save(c, fname, mime) { out ->
+                    cn.inputStream.use { ins ->
+                        val buf = ByteArray(32768)
+                        while (true) {
+                            if (cancelled.containsKey(id)) throw InterruptedException("cancel")
+                            val n = ins.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            got += n
+                            val now = System.currentTimeMillis()
+                            val pct = if (total > 0L) (got * 100L / total).toInt() else -1
+                            if (now - lastT > 250L && (pct != lastPct || total <= 0L)) {
+                                lastT = now
+                                lastPct = pct
+                                emit(JSONObject().put("id", id).put("s", "p").put("p", pct).put("got", got).put("total", total))
+                                val txt = if (pct >= 0) "Yuklab olinmoqda\u2026 " + pct + "%" else "Yuklab olinmoqda\u2026 " + fmt(got)
+                                post(c, id, fname, txt, pct, "run", null, 0L)
+                            }
+                        }
+                    }
+                }
+                finish(c, id, fname, uri, mime, emit)
+            } catch (e: InterruptedException) {
+                clearNotif(c, id)
+                emit(JSONObject().put("id", id).put("s", "cancel"))
+            } catch (e: Throwable) {
+                fail(c, id, name, e, emit)
+            } finally {
+                try { conn?.disconnect() } catch (e: Throwable) {}
+                cancelled.remove(id)
+            }
+        }.start()
+    }
+
+    fun downloadData(c: Context, id: String, dataUrl: String, name0: String, mime0: String, emit: (JSONObject) -> Unit) {
+        Thread {
+            val name = cleanName(name0)
+            emit(JSONObject().put("id", id).put("s", "start").put("name", name))
+            post(c, id, name, "Saqlanmoqda\u2026", -1, "run", null, 0L)
+            try {
+                val comma = dataUrl.indexOf(',')
+                if (!dataUrl.startsWith("data:") || comma < 0) throw Exception("fayl noto'g'ri")
+                val head = dataUrl.substring(5, comma)
+                val body = dataUrl.substring(comma + 1)
+                val bytes = if (head.contains(";base64")) Base64.decode(body, Base64.DEFAULT) else Uri.decode(body).toByteArray()
+                val mime = pickMime(mime0, head.substringBefore(';'), name)
+                val fname = fixExt(name, mime)
+                val uri = save(c, fname, mime) { out -> out.write(bytes) }
+                finish(c, id, fname, uri, mime, emit)
+            } catch (e: Throwable) {
+                fail(c, id, name, e, emit)
+            }
+        }.start()
+    }
+
+    fun cancel(id: String) { cancelled[id] = true }
+
+    fun open(c: Context, uri: String, mime: String): Boolean {
+        return try {
+            c.startActivity(openIntent(Uri.parse(uri), if (mime.isEmpty()) "*/*" else mime))
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    // Yuborish (serverga yuklash) progressi: JS dan chaqiriladi
+    fun upload(c: Context, id: String, title: String, text: String, pct: Int, state: String) {
+        when (state) {
+            "run" -> post(c, id, title, text, pct, "run", null, 0L)
+            "done" -> post(c, id, title, text, 100, "done", null, 4000L)
+            else -> post(c, id, title, text, 0, "fail", null, 8000L)
+        }
+    }
+}
+"""
+
+F['app/src/main/res/drawable/ic_ngdl.xml'] = r"""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z"/>
+</vector>
 """
 
 F['app/src/main/java/com/lutfullo/nanogram/MainActivity.kt'] = r"""package com.lutfullo.nanogram
@@ -268,7 +559,34 @@ class MainActivity : Activity() {
         } catch (e: Exception) {}
     }
 
+    private var ua = ""
+
+    private fun dlEmit(o: org.json.JSONObject) {
+        runOnUiThread { try { web?.evaluateJavascript("window.ngDlEvent&&ngDlEvent(" + o.toString() + ")", null) } catch (e: Exception) {} }
+    }
+
+    private fun needStorage(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            runOnUiThread { try { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 9005) } catch (e: Exception) {} }
+            return true
+        }
+        return false
+    }
+
+    fun startDl(id: String, url: String, name: String, mime: String) {
+        if (needStorage()) { dlEmit(org.json.JSONObject().put("id", id).put("s", "error").put("err", "perm")); return }
+        NGDl.download(applicationContext, id, url, name, mime, ua) { dlEmit(it) }
+    }
+
     inner class Bridge {
+        @JavascriptInterface fun download(id: String, url: String, name: String, mime: String) { startDl(id, url, name, mime) }
+        @JavascriptInterface fun downloadData(id: String, dataUrl: String, name: String, mime: String) {
+            if (needStorage()) { dlEmit(org.json.JSONObject().put("id", id).put("s", "error").put("err", "perm")); return }
+            NGDl.downloadData(applicationContext, id, dataUrl, name, mime) { dlEmit(it) }
+        }
+        @JavascriptInterface fun dlCancel(id: String) { NGDl.cancel(id) }
+        @JavascriptInterface fun dlOpen(uri: String, mime: String): Boolean = NGDl.open(applicationContext, uri, mime)
+        @JavascriptInterface fun progress(id: String, title: String, text: String, pct: Int, state: String) { NGDl.upload(applicationContext, id, title, text, pct, state) }
         @JavascriptInterface fun setIcon(i: Int) { runOnUiThread { setLauncherIcon(i) } }
         @JavascriptInterface fun getIcon(): Int = currentIcon()
         @JavascriptInterface fun isDark(): Boolean = systemDark()
@@ -330,13 +648,20 @@ class MainActivity : Activity() {
         s.javaScriptCanOpenWindowsAutomatically = true
         s.setSupportMultipleWindows(false)
         s.textZoom = 100
+        ua = s.userAgentString ?: ""
         s.cacheMode = if (online()) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
         w.addJavascriptInterface(Bridge(), "NanoNative")
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
 
-        w.setDownloadListener { url, _, _, _, _ ->
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) {}
+        // Yuklashlar brauzerga o'tmaydi: ilova ichida yuklanadi (logo + progress + bildirishnoma)
+        w.setDownloadListener { url, _, cd, mime, _ ->
+            val nm = try { android.webkit.URLUtil.guessFileName(url, cd, mime) } catch (e: Exception) { "NanoGram_file" }
+            if (url.startsWith("blob:") || url.startsWith("data:")) {
+                web?.evaluateJavascript("window.ngDownload&&ngDownload(" + org.json.JSONObject.quote(url) + "," + org.json.JSONObject.quote(nm) + "," + org.json.JSONObject.quote(mime ?: "") + ")", null)
+            } else if (url.startsWith("http")) {
+                startDl("d" + System.nanoTime(), url, nm, mime ?: "")
+            }
         }
 
         w.webViewClient = object : WebViewClient() {
@@ -345,6 +670,11 @@ class MainActivity : Activity() {
                 val sch = u.scheme ?: ""
                 if ((sch == "https" || sch == "http") && u.host == HOST) return false
                 if (sch == "file" || sch == "blob" || sch == "data") return false
+                if ((sch == "https" || sch == "http") && (u.host ?: "").endsWith("res.cloudinary.com")) {
+                    // Cloudinary fayllari (video/rasm/fayl) brauzerda emas, ilova ichida yuklanadi
+                    startDl("d" + System.nanoTime(), u.toString(), android.webkit.URLUtil.guessFileName(u.toString(), null, null), "")
+                    return true
+                }
                 if (sch == "http" || sch == "https" || sch == "tel" || sch == "mailto") {
                     try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) {}
                 }

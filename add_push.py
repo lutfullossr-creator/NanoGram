@@ -532,7 +532,8 @@ dependencies {
             '            if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9004)\n'
             '        } catch (e: Exception) {}\n'
             '        try {\n'
-            '            (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancelAll()\n'
+            '            val nmx = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager\n'
+            '            for (sn in nmx.activeNotifications) { if (sn.notification.channelId != "ng_files") nmx.cancel(sn.tag, sn.id) }\n'
             '            NGPush.history.clear()\n'
             '        } catch (e: Exception) {}\n', p)
     s = rep(s, '        if (online()) w.loadUrl(URL) else loadOffline()\n',

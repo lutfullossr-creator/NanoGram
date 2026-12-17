@@ -29,6 +29,7 @@ jobs:
           else:
               best = sorted(found)[-1]
               open('fid.txt', 'w').write(found[best])
+              open('fname.txt', 'w').write(best)
               print('newest:', best, found[best])
           PY
       - name: Download and commit if changed
@@ -36,17 +37,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ID=$(cat fid.txt)
+          NAME=$(cat fname.txt 2>/dev/null || true)
           if [ -z "$ID" ]; then echo "nothing to do"; exit 0; fi
+          # Faqat Drive'da YANGI fayl chiqqanda yangilanadi (GitHub'dagi qo'lda tuzatishlar har 10 daqiqada o'chib ketmasin)
+          if [ -f .drive-synced ] && [ "$(cat .drive-synced)" = "$NAME" ]; then echo "already synced: $NAME"; exit 0; fi
           curl -fsSL -o new.html "https://drive.usercontent.google.com/download?id=$ID&export=download&confirm=t"
           test $(wc -c < new.html) -gt 500000
           grep -q "<html" new.html
-          if ! cmp -s new.html index.html; then
-            mv new.html index.html
-            git config user.name "drive-sync"
-            git config user.email "drive-sync@users.noreply.github.com"
-            git add index.html
-            git commit -m "Update index.html from Drive"
-            git push
-            gh workflow run pages-deploy.yml --ref main
-          fi
-          
+          # Yuklash/video/menyu tuzatishlarini yangi faylga qayta qo'shish (anchor topilmasa fayl o'zgarmaydi)
+          python3 patches/apply_ng_dl1.py new.html || echo "::warning::patches/apply_ng_dl1.py qo'llanmadi, index.html tuzatishsiz yangilandi"
+          mv new.html index.html
+          echo "$NAME" > .drive-synced
+          git config user.name "drive-sync"
+          git config user.email "drive-sync@users.noreply.github.com"
+          git add index.html .drive-synced
+          git commit -m "Update index.html from Drive ($NAME)"
+          git push
+          gh workflow run pages-deploy.yml --ref main
