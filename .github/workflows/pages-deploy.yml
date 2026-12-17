@@ -1,0 +1,43 @@
+name: Deploy to Cloudflare Pages
+on:
+  push:
+    branches: [main]
+    paths: [index.html]
+  workflow_dispatch:
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  PAGES_PROJECT: nanogram
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cloudflare secretlarini tekshirish
+        id: chk
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN va CLOUDFLARE_ACCOUNT_ID secretlari qo'shilmagan (Settings -> Secrets and variables -> Actions). Deploy o'tkazib yuborildi."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Saytga faqat index.html joylanadi (keystore va skriptlar chiqmaydi)
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          mkdir dist
+          cp index.html dist/index.html
+          printf '/*\n  X-Content-Type-Options: nosniff\n' > dist/_headers
+      - name: Cloudflare Pages'ga deploy
+        if: steps.chk.outputs.ok == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=main --commit-dirty=true

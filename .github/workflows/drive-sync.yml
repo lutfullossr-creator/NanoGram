@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -31,6 +32,8 @@ jobs:
               print('newest:', best, found[best])
           PY
       - name: Download and commit if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           ID=$(cat fid.txt)
           if [ -z "$ID" ]; then echo "nothing to do"; exit 0; fi
@@ -44,5 +47,6 @@ jobs:
             git add index.html
             git commit -m "Update index.html from Drive"
             git push
+            gh workflow run pages-deploy.yml --ref main
           fi
           
