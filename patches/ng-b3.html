@@ -1,0 +1,83 @@
+<script id="ng-b3">
+/* NG-B3: yuborishni qayta urinish, shifrlangan matnni saqlash, media oldindan keshlash */
+(function(){
+  /* 1) Yuborish: tarmoq uzilsa kutib, qayta urinadi */
+  try{
+    var base=window._ngXhrPost;
+    if(base && !base._b3){
+      window._ngXhrPost=function(url,fd,onp,up){
+        var tries=0;
+        function go(){
+          return base(url,fd,onp,up).catch(function(e){
+            var m=String(e&&e.message||'');
+            if(/Bekor/.test(m)||/Cloudinary 4\d\d/.test(m)||++tries>12) throw e;
+            return new Promise(function(r){
+              if(navigator.onLine===false){
+                window.addEventListener('online',function f(){window.removeEventListener('online',f);setTimeout(r,500)});
+              } else setTimeout(r,Math.min(1500*tries,8000));
+            }).then(go);
+          });
+        }
+        return go();
+      };
+      window._ngXhrPost._b3=1;
+    }
+  }catch(e){}
+
+  /* 2) Shifrlangan xabar: bir marta ochilgan matn saqlanadi, xato bo'lsa eskisi ko'rsatiladi */
+  var PK='ng_ptx';
+  function pget(id){ try{ var o=JSON.parse(localStorage.getItem(PK)||'{}'); return o[id]; }catch(e){} }
+  function pset(id,t){
+    try{
+      var o=JSON.parse(localStorage.getItem(PK)||'{}'); o[id]=t;
+      var ks=Object.keys(o); if(ks.length>3000) ks.slice(0,ks.length-3000).forEach(function(k){delete o[k];});
+      localStorage.setItem(PK,JSON.stringify(o));
+    }catch(e){}
+  }
+  function fail(t){ return t==='[Ochib bolmadi]'||t==='[Shifrlangan xabar]'||(typeof _ngt==='function'&&t===_ngt('ngx_0')); }
+  function lbl(m){
+    var t=m.mediaType;
+    return t==='voice'?'\uD83C\uDFA4 Ovozli xabar':t==='video'?'\uD83C\uDFAC Video':t==='image'?'\uD83D\uDDBC Rasm':t==='audio'?'\uD83C\uDFB5 Audio':'\uD83D\uDCCE Fayl';
+  }
+  window._ngDecKeep=async function(m,peer){
+    var enc=m.text, id=m.id;
+    var c=id?pget(id):null; if(c!=null) return c;
+    var t=await e2eDecrypt(enc,peer);
+    if(fail(t)){ try{ await e2eGetSharedKey(peer,true); t=await e2eDecrypt(enc,peer); }catch(e){} }
+    if(fail(t)){ return (m.mediaType||m.hasMedia||m.mediaUrl)?lbl(m):t; }
+    if(id&&t!==enc) pset(id,t);
+    return t;
+  };
+
+  /* 3) Chatdagi media (rasm/ovoz/video) ilova xotirasiga oldindan yuklab qo'yiladi */
+  if(window.NanoNative){
+    var q=[],seen={},busy=false,LIM=30*1024*1024;
+    var pump=function(){
+      if(busy||!q.length||navigator.onLine===false) return;
+      busy=true; var u=q.shift();
+      fetch(u).then(function(r){
+        if(!r.ok||!r.body) return;
+        var cl=+r.headers.get('content-length')||0; if(cl>LIM) return r.body.cancel();
+        var rd=r.body.getReader(), n=0;
+        return (function loop(){ return rd.read().then(function(x){ if(x.done) return; n+=x.value.length; if(n>LIM) return rd.cancel(); return loop(); }); })();
+      }).catch(function(){ delete seen[u]; }).then(function(){ busy=false; setTimeout(pump,250); });
+    };
+    var add=function(arr){
+      try{ (arr||[]).slice(-40).forEach(function(m){
+        var u=m&&m.mediaUrl; if(!u||seen[u]||!/^https:\/\/res\.cloudinary\.com\//.test(u)) return;
+        var t=m.mediaType; if(t==='file') return;
+        seen[u]=1; q.push(u);
+      }); pump(); }catch(e){}
+    };
+    if(typeof renderChatWindow==='function'){
+      var _rc=renderChatWindow;
+      renderChatWindow=function(key){ var x=_rc.apply(this,arguments); try{ add(DB.messages&&DB.messages[key]); }catch(e){} return x; };
+    }
+    if(typeof renderGroupChatWindow==='function'){
+      var _rg=renderGroupChatWindow;
+      renderGroupChatWindow=function(gid){ var x=_rg.apply(this,arguments); try{ add(DB.groupMessages&&DB.groupMessages[gid]); }catch(e){} return x; };
+    }
+    window.addEventListener('online',pump);
+  }
+})();
+</script>

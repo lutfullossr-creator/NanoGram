@@ -170,6 +170,9 @@ F['app/src/main/AndroidManifest.xml'] = r"""<?xml version="1.0" encoding="utf-8"
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -195,6 +198,8 @@ F['app/src/main/AndroidManifest.xml'] = r"""<?xml version="1.0" encoding="utf-8"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density|keyboard|navigation">
         </activity>
+        <service android:name=".NGDlService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".NGUpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 <!--ICON_ALIASES-->
     </application>
 </manifest>
@@ -381,31 +386,71 @@ object NGDl {
         emit(JSONObject().put("id", id).put("s", "error").put("err", msg))
     }
 
-    fun download(c: Context, id: String, url: String, name0: String, mime0: String, ua: String, emit: (JSONObject) -> Unit) {
-        cancelled.remove(id)
-        Thread {
-            val name = cleanName(name0)
-            emit(JSONObject().put("id", id).put("s", "start").put("name", name))
-            post(c, id, name, "Yuklab olinmoqda\u2026", -1, "run", null, 0L)
+    private fun isOnline(c: Context): Boolean {
+        return try {
+            val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val n = cm.activeNetworkInfo
+            n != null && n.isConnected
+        } catch (e: Throwable) { true }
+    }
+
+    // Fayl to'liq tushguncha yuklaydi. Internet uzilsa kutadi va Range bilan qolgan joyidan davom ettiradi.
+    private fun pull(c: Context, id: String, url: String, ua: String, part: File, title: String, emit: (JSONObject) -> Unit): String {
+        var ct = ""
+        var total = -1L
+        var etag: String? = null
+        var lastOk = System.currentTimeMillis()
+        var attempt = 0
+        var lastPct = -2
+        var lastT = 0L
+        while (true) {
+            if (cancelled.containsKey(id)) throw InterruptedException("cancel")
+            val have0 = if (part.exists()) part.length() else 0L
+            val pc0 = if (total > 0L) (have0 * 100L / total).toInt() else -1
+            if (!isOnline(c)) {
+                if (System.currentTimeMillis() - lastOk > 12L * 3600000L) throw Exception("internet yo'q")
+                post(c, id, title, "Internet kutilmoqda\u2026 qaytgach davom etadi", pc0, "run", null, 0L)
+                emit(JSONObject().put("id", id).put("s", "wait").put("p", pc0))
+                Thread.sleep(2000)
+                continue
+            }
             var conn: HttpURLConnection? = null
             try {
+                var have = have0
                 val cn = URL(url).openConnection() as HttpURLConnection
                 conn = cn
                 cn.connectTimeout = 15000
-                cn.readTimeout = 30000
+                cn.readTimeout = 25000
                 cn.instanceFollowRedirects = true
                 if (ua.isNotEmpty()) cn.setRequestProperty("User-Agent", ua)
                 val ck = try { CookieManager.getInstance().getCookie(url) } catch (e: Throwable) { null }
                 if (!ck.isNullOrEmpty()) cn.setRequestProperty("Cookie", ck)
+                if (have > 0L) {
+                    cn.setRequestProperty("Range", "bytes=" + have + "-")
+                    if (etag != null) cn.setRequestProperty("If-Range", etag)
+                }
                 val code = cn.responseCode
-                if (code < 200 || code >= 300) throw Exception("HTTP " + code)
-                val total = cn.contentLengthLong
-                val mime = pickMime(mime0, cn.contentType, name)
-                val fname = fixExt(name, mime)
-                var got = 0L
-                var lastPct = -2
-                var lastT = 0L
-                val uri = save(c, fname, mime) { out ->
+                if (code == 416) {
+                    val t = cn.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    if (t != null && t == have && have > 0L) return ct
+                    part.delete()
+                    continue
+                }
+                if (code == 200 && have > 0L) { part.delete(); have = 0L }
+                else if (code != 200 && code != 206) {
+                    if (code >= 500 || code == 429 || code == 408) throw java.io.IOException("HTTP " + code)
+                    throw Exception("HTTP " + code)
+                }
+                if (code == 200) {
+                    total = cn.contentLengthLong
+                    etag = cn.getHeaderField("ETag")
+                } else {
+                    val t = cn.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    if (t != null) total = t
+                }
+                if (ct.isEmpty()) ct = cn.contentType ?: ""
+                var got = have
+                java.io.FileOutputStream(part, code == 206).use { out ->
                     cn.inputStream.use { ins ->
                         val buf = ByteArray(32768)
                         while (true) {
@@ -414,27 +459,107 @@ object NGDl {
                             if (n < 0) break
                             out.write(buf, 0, n)
                             got += n
-                            val now = System.currentTimeMillis()
+                            lastOk = System.currentTimeMillis()
+                            attempt = 0
+                            val now = lastOk
                             val pct = if (total > 0L) (got * 100L / total).toInt() else -1
                             if (now - lastT > 250L && (pct != lastPct || total <= 0L)) {
                                 lastT = now
                                 lastPct = pct
                                 emit(JSONObject().put("id", id).put("s", "p").put("p", pct).put("got", got).put("total", total))
                                 val txt = if (pct >= 0) "Yuklab olinmoqda\u2026 " + pct + "%" else "Yuklab olinmoqda\u2026 " + fmt(got)
-                                post(c, id, fname, txt, pct, "run", null, 0L)
+                                post(c, id, title, txt, pct, "run", null, 0L)
                             }
                         }
                     }
                 }
+                if (total > 0L && part.length() < total) throw java.io.IOException("uzildi")
+                return ct
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (e: java.io.IOException) {
+                attempt++
+                if (System.currentTimeMillis() - lastOk > 12L * 3600000L) throw e
+                val pc = if (total > 0L && part.exists()) (part.length() * 100L / total).toInt() else -1
+                post(c, id, title, "Internet uzildi \u2014 davom ettirilmoqda\u2026", pc, "run", null, 0L)
+                emit(JSONObject().put("id", id).put("s", "wait").put("p", pc))
+                Thread.sleep(minOf(1500L * attempt, 8000L))
+            } finally {
+                try { conn?.disconnect() } catch (e: Throwable) {}
+            }
+        }
+    }
+
+    private fun partFile(c: Context, url: String): File {
+        val d = File(c.cacheDir, "ngdl")
+        d.mkdirs()
+        return File(d, Integer.toHexString(url.hashCode()) + "_" + url.length + ".part")
+    }
+
+    fun download(c: Context, id: String, url: String, name0: String, mime0: String, ua: String, emit: (JSONObject) -> Unit) {
+        cancelled.remove(id)
+        NGDlService.hold(c)
+        Thread {
+            val name = cleanName(name0)
+            emit(JSONObject().put("id", id).put("s", "start").put("name", name))
+            post(c, id, name, "Yuklab olinmoqda\u2026", -1, "run", null, 0L)
+            val part = partFile(c, url)
+            try {
+                val ct = pull(c, id, url, ua, part, name, emit)
+                val mime = pickMime(mime0, ct, name)
+                val fname = fixExt(name, mime)
+                post(c, id, fname, "Saqlanmoqda\u2026", 100, "run", null, 0L)
+                val uri = save(c, fname, mime) { out -> part.inputStream().use { it.copyTo(out) } }
+                part.delete()
                 finish(c, id, fname, uri, mime, emit)
             } catch (e: InterruptedException) {
+                part.delete()
                 clearNotif(c, id)
                 emit(JSONObject().put("id", id).put("s", "cancel"))
             } catch (e: Throwable) {
                 fail(c, id, name, e, emit)
             } finally {
-                try { conn?.disconnect() } catch (e: Throwable) {}
                 cancelled.remove(id)
+                NGDlService.release(c)
+            }
+        }.start()
+    }
+
+    // Ilova yangilanishi (APK): yuklaydi (davom ettirib), bildirishnoma + progress, keyin o'rnatishni ochadi
+    fun apk(c: Context, url: String, js: (String) -> Unit) {
+        val id = "apk"
+        cancelled.remove(id)
+        NGDlService.hold(c)
+        js("start")
+        Thread {
+            val title = "NanoGram yangilanishi"
+            post(c, id, title, "Yuklab olinmoqda\u2026", -1, "run", null, 0L)
+            val part = File(c.cacheDir, "update.apk.part")
+            val dest = File(c.cacheDir, "update.apk")
+            try {
+                pull(c, id, url, "", part, title) { o ->
+                    if (o.optString("s") == "p" && o.optInt("p", -1) >= 0) js("p:" + o.optInt("p"))
+                }
+                if (part.length() < 100000L) throw Exception("fayl kichik")
+                dest.delete()
+                part.renameTo(dest)
+                val i = Intent(Intent.ACTION_VIEW)
+                i.setDataAndType(Uri.parse("content://com.lutfullo.nanogram.apk/update.apk"), "application/vnd.android.package-archive")
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                val pi = PendingIntent.getActivity(c, nid(id), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                post(c, id, title, "Yuklandi \u00B7 o'rnatish uchun bosing", 100, "done", pi, 0L)
+                js("install")
+                try { c.startActivity(i) } catch (e: Throwable) {}
+            } catch (e: InterruptedException) {
+                part.delete()
+                clearNotif(c, id)
+            } catch (e: Throwable) {
+                val msg = (e.message ?: "xato").replace("'", "").take(60)
+                post(c, id, title, "Yuklab bo'lmadi: " + msg, 0, "fail", null, 20000L)
+                js("error:" + msg)
+            } finally {
+                cancelled.remove(id)
+                NGDlService.release(c)
             }
         }.start()
     }
@@ -472,7 +597,12 @@ object NGDl {
     }
 
     // Yuborish (serverga yuklash) progressi: JS dan chaqiriladi
+    private val upActive = ConcurrentHashMap<String, Boolean>()
+
     fun upload(c: Context, id: String, title: String, text: String, pct: Int, state: String) {
+        if (state == "run") {
+            if (upActive.putIfAbsent(id, true) == null) NGDlService.hold(c)
+        } else if (upActive.remove(id) != null) NGDlService.release(c)
         when (state) {
             "run" -> post(c, id, title, text, pct, "run", null, 0L)
             "done" -> post(c, id, title, text, 100, "done", null, 4000L)
@@ -488,6 +618,167 @@ F['app/src/main/res/drawable/ic_ngdl.xml'] = r"""<vector xmlns:android="http://s
     <path android:fillColor="#FFFFFFFF"
         android:pathData="M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z"/>
 </vector>
+"""
+
+F['app/src/main/java/com/lutfullo/nanogram/NGNet.kt'] = r"""package com.lutfullo.nanogram
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+// Yuklash/yuborish paytida jarayon o'chib qolmasligi uchun oldingi fon xizmati (ko'rinmas, past ahamiyatli bildirishnoma bilan)
+class NGDlService : Service() {
+    companion object {
+        private var n = 0
+        @Synchronized fun hold(c: Context) {
+            n++
+            if (n == 1) {
+                try {
+                    val i = Intent(c, NGDlService::class.java)
+                    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+                } catch (e: Throwable) {}
+            }
+        }
+        @Synchronized fun release(c: Context) {
+            n--
+            if (n <= 0) {
+                n = 0
+                try { c.stopService(Intent(c, NGDlService::class.java)) } catch (e: Throwable) {}
+            }
+        }
+    }
+
+    override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (nm.getNotificationChannel("ng_svc") == null) {
+                    val ch = NotificationChannel("ng_svc", "Fon jarayoni", NotificationManager.IMPORTANCE_MIN)
+                    ch.setShowBadge(false)
+                    nm.createNotificationChannel(ch)
+                }
+            }
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "ng_svc") else Notification.Builder(this)
+            val nt = b.setSmallIcon(R.drawable.ic_ngdl).setContentTitle("NanoGram").setContentText("Fayllar yuklanmoqda\u2026").setOngoing(true).build()
+            if (Build.VERSION.SDK_INT >= 29) startForeground(99991, nt, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(99991, nt)
+        } catch (e: Throwable) {
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+}
+
+// Yangi APK (GitHub Release) chiqqanini fonda tekshiradi va bildirishnoma ko'rsatadi
+object NGUpdate {
+    private const val REPO = "lutfullossr-creator/NanoGram"
+    const val CH = "ng_upd"
+
+    fun schedule(c: Context) {
+        try {
+            val js = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            if (js.getPendingJob(7001) != null) return
+            val b = JobInfo.Builder(7001, ComponentName(c, NGUpdateJob::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(15 * 60 * 1000L)
+            try { b.setPersisted(true) } catch (e: Throwable) {}
+            js.schedule(b.build())
+        } catch (e: Throwable) {}
+    }
+
+    private fun ver(s: String): Long {
+        val n = Regex("\\d+").findAll(s).map { it.value.toLong() }.toList()
+        return ((n.getOrElse(0) { 0L }) * 1000L + n.getOrElse(1) { 0L }) * 1000L + n.getOrElse(2) { 0L }
+    }
+
+    fun check(c: Context) {
+        val cur = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "" } catch (e: Throwable) { "" }
+        if (cur.isEmpty()) return
+        val cn = URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection() as HttpURLConnection
+        cn.connectTimeout = 15000
+        cn.readTimeout = 20000
+        cn.setRequestProperty("Accept", "application/vnd.github+json")
+        cn.setRequestProperty("User-Agent", "NanoGram")
+        try {
+            if (cn.responseCode != 200) return
+            val j = JSONObject(cn.inputStream.bufferedReader().readText())
+            val tag = j.optString("tag_name", "")
+            var url = ""
+            val as0 = j.optJSONArray("assets")
+            if (as0 != null) {
+                for (k in 0 until as0.length()) {
+                    val a = as0.getJSONObject(k)
+                    if (a.optString("name").endsWith(".apk")) { url = a.optString("browser_download_url"); break }
+                }
+            }
+            if (tag.isEmpty() || url.isEmpty() || ver(tag) <= ver(cur)) return
+            val p = c.getSharedPreferences("ng", 0)
+            if (p.getString("upd_notified", "") == tag) return
+            p.edit().putString("upd_notified", tag).apply()
+            show(c, tag, url)
+        } finally {
+            cn.disconnect()
+        }
+    }
+
+    private fun show(c: Context, tag: String, url: String) {
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
+            val ch = NotificationChannel(CH, "Yangilanishlar", NotificationManager.IMPORTANCE_HIGH)
+            nm.createNotificationChannel(ch)
+        }
+        val i = Intent(c, MainActivity::class.java)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        i.putExtra("ng_upd", url)
+        val pi = PendingIntent.getActivity(c, 7002, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CH) else Notification.Builder(c)
+        b.setSmallIcon(R.drawable.ic_ngdl)
+            .setContentTitle("NanoGram yangilandi \u2014 " + tag)
+            .setContentText("Yangi versiya tayyor. Yangilash uchun bosing.")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+        try { nm.notify(7002, b.build()) } catch (e: Throwable) {}
+    }
+
+    // Bildirishnomadan ochilganda: yuklab olib o'rnatishni boshlaydi
+    fun consume(a: MainActivity) {
+        val u = a.intent?.getStringExtra("ng_upd") ?: return
+        a.intent?.removeExtra("ng_upd")
+        if (!u.startsWith("https://github.com/" + REPO + "/releases/")) return
+        if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
+            try { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } catch (e: Throwable) {}
+            return
+        }
+        NGDl.apk(a.applicationContext, u) { }
+    }
+}
+
+class NGUpdateJob : android.app.job.JobService() {
+    override fun onStartJob(p: JobParameters?): Boolean {
+        Thread {
+            try { NGUpdate.check(applicationContext) } catch (e: Throwable) {}
+            try { jobFinished(p, false) } catch (e: Throwable) {}
+        }.start()
+        return true
+    }
+    override fun onStopJob(p: JobParameters?): Boolean = false
+}
 """
 
 F['app/src/main/java/com/lutfullo/nanogram/NGMediaCache.kt'] = r"""package com.lutfullo.nanogram
@@ -635,6 +926,7 @@ object NGMediaCache {
         val total = c.contentLengthLong
         val ins = c.inputStream
         val h = baseHeaders()
+        if (total > 0L) h["Content-Length"] = total.toString()
         if (total > MAX_FILE) return WebResourceResponse(mime, null, 200, "OK", h, ins)
         val tmp = File(d, "$k.tmp" + System.nanoTime())
         val out = FileOutputStream(tmp)
@@ -886,6 +1178,8 @@ class MainActivity : Activity() {
         window.statusBarColor = bg0
         window.navigationBarColor = bg0
         try { NGMediaCache.init(applicationContext) } catch (e: Exception) {}
+        NGUpdate.schedule(applicationContext)
+        Thread { try { NGUpdate.check(applicationContext) } catch (e: Throwable) {} }.start()
         val w = WebView(this)
         web = w
         setContentView(w)
@@ -1010,6 +1304,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        NGUpdate.consume(this)
         val w = web ?: return
         if (offlineMode && online()) {
             offlineMode = false

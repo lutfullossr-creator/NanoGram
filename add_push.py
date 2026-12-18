@@ -271,48 +271,7 @@ class NGBridge(private val a: Activity) {
                 m.jsRun("window.ediDl&&ediDl('perm')")
                 return@runOnUiThread
             }
-            m.jsRun("window.ediDl&&ediDl('start')")
-            Thread {
-                try {
-                    val f = java.io.File(a.cacheDir, "update.apk")
-                    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                    c.connectTimeout = 15000
-                    c.readTimeout = 30000
-                    c.instanceFollowRedirects = true
-                    val total = c.contentLengthLong
-                    var got = 0L
-                    var last = -1
-                    c.inputStream.use { ins ->
-                        f.outputStream().use { o ->
-                            val b = ByteArray(32768)
-                            while (true) {
-                                val n = ins.read(b)
-                                if (n < 0) break
-                                o.write(b, 0, n)
-                                got += n
-                                if (total > 0) {
-                                    val pc = (got * 100 / total).toInt()
-                                    if (pc != last) { last = pc; m.jsRun("window.ediDl&&ediDl('p:" + pc + "')") }
-                                }
-                            }
-                        }
-                    }
-                    if (f.length() < 100000) throw Exception("fayl kichik")
-                    a.runOnUiThread {
-                        try {
-                            m.jsRun("window.ediDl&&ediDl('install')")
-                            val i = Intent(Intent.ACTION_VIEW)
-                            i.setDataAndType(Uri.parse("content://com.lutfullo.nanogram.apk/update.apk"), "application/vnd.android.package-archive")
-                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                            a.startActivity(i)
-                        } catch (e: Exception) {
-                            m.jsRun("window.ediDl&&ediDl('error:" + (e.message ?: "xato").replace("'", "").take(60) + "')")
-                        }
-                    }
-                } catch (e: Exception) {
-                    m.jsRun("window.ediDl&&ediDl('error:" + (e.message ?: "xato").replace("'", "").take(60) + "')")
-                }
-            }.start()
+            NGDl.apk(a.applicationContext, url) { m.jsRun("window.ediDl&&ediDl('" + it.replace("'", "") + "')") }
         }
     }
 
@@ -533,7 +492,7 @@ dependencies {
             '        } catch (e: Exception) {}\n'
             '        try {\n'
             '            val nmx = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager\n'
-            '            for (sn in nmx.activeNotifications) { if (sn.notification.channelId != "ng_files") nmx.cancel(sn.tag, sn.id) }\n'
+            '            for (sn in nmx.activeNotifications) { if (sn.notification.channelId != "ng_files" && sn.notification.channelId != "ng_svc") nmx.cancel(sn.tag, sn.id) }\n'
             '            NGPush.history.clear()\n'
             '        } catch (e: Exception) {}\n', p)
     s = rep(s, '        if (online()) w.loadUrl(URL) else loadOffline()\n',
@@ -545,6 +504,7 @@ dependencies {
     s = rep(s, '    override fun onActivityResult(',
             '    override fun onNewIntent(i: Intent?) {\n'
             '        super.onNewIntent(i)\n'
+            '        if (i != null) setIntent(i)\n'
             '        val ca = i?.getStringExtra("ng_call")\n'
             '        if (ca != null) {\n'
             '            val cid = (i?.getStringExtra("ng_cid") ?: "").replace("\'", "")\n'
