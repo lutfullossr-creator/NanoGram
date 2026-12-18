@@ -832,10 +832,16 @@ object NGMediaCache {
         val f = File(d, "$k.bin")
         val m = File(d, "$k.m")
         val range = r.requestHeaders["Range"] ?: r.requestHeaders["range"]
+        val acc = r.requestHeaders["Accept"] ?: r.requestHeaders["accept"] ?: ""
+        // Faqat <img> va <video>/<audio> so'rovlari; fetch/XHR (JS keshi ishlatadi) tegilmaydi
+        if (range == null && !acc.startsWith("image/")) return null
         try {
             if (f.exists() && m.exists() && f.length() > 0) {
-                f.setLastModified(System.currentTimeMillis())
-                return serve(f, m.readText(), range)
+                val mt = m.readText().trim()
+                if (mt.isNotEmpty()) {
+                    f.setLastModified(System.currentTimeMillis())
+                    return serve(f, mt, range)
+                }
             }
             if (range == null) return fetchTee(url, k, d, ua)
             bg(url, k, d, ua)
@@ -911,7 +917,9 @@ object NGMediaCache {
 
     private fun commit(tmp: File, f: File, m: File, mime: String) {
         try {
-            m.writeText(mime)
+            val mt = File(m.parentFile, m.name + ".t" + System.nanoTime())
+            mt.writeText(mime)
+            if (!mt.renameTo(m)) { mt.delete(); tmp.delete(); return }
             if (!tmp.renameTo(f)) tmp.delete()
         } catch (e: Exception) {
             tmp.delete()
@@ -926,7 +934,6 @@ object NGMediaCache {
         val total = c.contentLengthLong
         val ins = c.inputStream
         val h = baseHeaders()
-        if (total > 0L) h["Content-Length"] = total.toString()
         if (total > MAX_FILE) return WebResourceResponse(mime, null, 200, "OK", h, ins)
         val tmp = File(d, "$k.tmp" + System.nanoTime())
         val out = FileOutputStream(tmp)

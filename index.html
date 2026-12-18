@@ -26572,22 +26572,26 @@ window.doTranslate=async function(mid,key,lang){
 
   /* 3) Chatdagi media (rasm/ovoz/video) ilova xotirasiga oldindan yuklab qo'yiladi */
   if(window.NanoNative){
-    var q=[],seen={},busy=false,LIM=30*1024*1024;
+    var q=[],seen={},busy=false;
     var pump=function(){
       if(busy||!q.length||navigator.onLine===false) return;
-      busy=true; var u=q.shift();
-      fetch(u).then(function(r){
-        if(!r.ok||!r.body) return;
-        var cl=+r.headers.get('content-length')||0; if(cl>LIM) return r.body.cancel();
-        var rd=r.body.getReader(), n=0;
-        return (function loop(){ return rd.read().then(function(x){ if(x.done) return; n+=x.value.length; if(n>LIM) return rd.cancel(); return loop(); }); })();
-      }).catch(function(){ delete seen[u]; }).then(function(){ busy=false; setTimeout(pump,250); });
+      busy=true; var j=q.shift(), u=j[0], done=false;
+      var fin=function(){ if(done) return; done=true; busy=false; setTimeout(pump,300); };
+      try{
+        if(j[1]==='image'){ var im=new Image(); im.onload=im.onerror=fin; im.src=u; }
+        else { /* video: media so'rovi ilova xotirasida to'liq keshlashni boshlaydi */
+          var v=document.createElement('video'); v.preload='metadata'; v.muted=true;
+          v.onloadedmetadata=v.onerror=function(){ setTimeout(function(){ try{ v.removeAttribute('src'); v.load(); }catch(e){} fin(); },300); };
+          v.src=u;
+        }
+      }catch(e){ fin(); }
+      setTimeout(fin,15000);
     };
     var add=function(arr){
       try{ (arr||[]).slice(-40).forEach(function(m){
         var u=m&&m.mediaUrl; if(!u||seen[u]||!/^https:\/\/res\.cloudinary\.com\//.test(u)) return;
-        var t=m.mediaType; if(t==='file') return;
-        seen[u]=1; q.push(u);
+        var t=m.mediaType; if(t!=='image'&&t!=='video') return;
+        seen[u]=1; q.push([u,t]);
       }); pump(); }catch(e){}
     };
     if(typeof renderChatWindow==='function'){
