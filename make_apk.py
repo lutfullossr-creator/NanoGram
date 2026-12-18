@@ -824,9 +824,47 @@ object NGMediaCache {
         return h
     }
 
+    // Ilovaning o'zi (index.html), Firebase skriptlari va shriftlar telefon xotirasida saqlanadi: ilova darhol ochiladi
+    private fun staticKind(r: WebResourceRequest): String? {
+        val u = r.url
+        if (u.scheme != "https") return null
+        val h = u.host ?: return null
+        val p = u.path ?: ""
+        if (h == "nanogram.pages.dev" && r.isForMainFrame && (p == "/" || p == "/index.html" || p.isEmpty())) return "doc"
+        if (h == "www.gstatic.com" && p.startsWith("/firebasejs/")) return "imm"
+        if (h == "fonts.gstatic.com") return "imm"
+        if (h == "fonts.googleapis.com") return "css"
+        return null
+    }
+
+    private fun handleStatic(r: WebResourceRequest, ua: String, kind: String, d: File): WebResourceResponse? {
+        val u = r.url.toString()
+        val k = "s_" + key(if (kind == "doc") "doc:" + (r.url.host ?: "") else u)
+        val f = File(d, "$k.bin")
+        val m = File(d, "$k.m")
+        try {
+            if (f.exists() && m.exists() && f.length() > 0) {
+                val mt = m.readText().trim()
+                if (mt.isNotEmpty()) {
+                    val age = System.currentTimeMillis() - f.lastModified()
+                    if ((kind == "doc" && age > 60000L) || (kind == "css" && age > 7L * 86400000L)) bg(if (kind == "doc") "https://" + (r.url.host ?: "") + "/" else u, k, d, ua)
+                    return serve(f, mt, null)
+                }
+            }
+            return fetchTee(if (kind == "doc") "https://" + (r.url.host ?: "") + "/" else u, k, d, ua)
+        } catch (e: Exception) {}
+        return null
+    }
+
+    private fun enc(mime: String): String? =
+        if (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) "utf-8" else null
+
     fun handle(r: WebResourceRequest, ua: String): WebResourceResponse? {
         val d = dir ?: return null
-        if (r.method != "GET" || !eligible(r.url)) return null
+        if (r.method != "GET") return null
+        val kind = staticKind(r)
+        if (kind != null) return handleStatic(r, ua, kind, d)
+        if (!eligible(r.url)) return null
         val url = r.url.toString()
         val k = key(url)
         val f = File(d, "$k.bin")
@@ -893,16 +931,16 @@ object NGMediaCache {
             }
             if (s >= len || s > e) {
                 h["Content-Range"] = "bytes */$len"
-                return WebResourceResponse(mime, null, 416, "Range Not Satisfiable", h, java.io.ByteArrayInputStream(ByteArray(0)))
+                return WebResourceResponse(mime, enc(mime), 416, "Range Not Satisfiable", h, java.io.ByteArrayInputStream(ByteArray(0)))
             }
             val ins = FileInputStream(f)
             skipFully(ins, s)
             h["Content-Range"] = "bytes $s-$e/$len"
             h["Content-Length"] = (e - s + 1).toString()
-            return WebResourceResponse(mime, null, 206, "Partial Content", h, Limit(ins, e - s + 1))
+            return WebResourceResponse(mime, enc(mime), 206, "Partial Content", h, Limit(ins, e - s + 1))
         }
         h["Content-Length"] = len.toString()
-        return WebResourceResponse(mime, null, 200, "OK", h, FileInputStream(f))
+        return WebResourceResponse(mime, enc(mime), 200, "OK", h, FileInputStream(f))
     }
 
     private fun open(url: String, ua: String): HttpURLConnection {
@@ -916,6 +954,7 @@ object NGMediaCache {
     }
 
     private fun commit(tmp: File, f: File, m: File, mime: String) {
+        if (mime == "text/html" && f.name.startsWith("s_") && tmp.length() < 100000L) { tmp.delete(); return }
         try {
             val mt = File(m.parentFile, m.name + ".t" + System.nanoTime())
             mt.writeText(mime)
@@ -934,7 +973,7 @@ object NGMediaCache {
         val total = c.contentLengthLong
         val ins = c.inputStream
         val h = baseHeaders()
-        if (total > MAX_FILE) return WebResourceResponse(mime, null, 200, "OK", h, ins)
+        if (total > MAX_FILE) return WebResourceResponse(mime, enc(mime), 200, "OK", h, ins)
         val tmp = File(d, "$k.tmp" + System.nanoTime())
         val out = FileOutputStream(tmp)
         val f = File(d, "$k.bin")
@@ -976,7 +1015,7 @@ object NGMediaCache {
                 try { c.disconnect() } catch (e: Exception) {}
             }
         }
-        return WebResourceResponse(mime, null, 200, "OK", h, tee)
+        return WebResourceResponse(mime, enc(mime), 200, "OK", h, tee)
     }
 
     private fun bg(url: String, k: String, d: File, ua: String) {
@@ -1023,7 +1062,7 @@ object NGMediaCache {
         val now = System.currentTimeMillis()
         all.filter { it.name.contains(".tmp") && now - it.lastModified() > 3600000L && !busy.containsKey(it.name.substringBefore(".tmp")) }
             .forEach { it.delete() }
-        val bins = all.filter { it.name.endsWith(".bin") }.sortedBy { it.lastModified() }
+        val bins = all.filter { it.name.endsWith(".bin") && !it.name.startsWith("s_") }.sortedBy { it.lastModified() }
         var total = bins.sumOf { it.length() }
         if (total <= MAX_TOTAL) return
         for (b in bins) {

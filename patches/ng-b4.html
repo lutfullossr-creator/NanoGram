@@ -1,0 +1,50 @@
+<script id="ng-b4">
+/* NG-B4: postlar va storiyalar telefon xotirasida saqlanadi, ilova ochilganda darhol ko'rinadi */
+(function(){
+  var KEY='ng_snap_x';
+  function me(){ try{ return DB.currentUser&&DB.currentUser.id; }catch(e){} }
+  function trim(o,keep){
+    var out={}; try{ Object.keys(o||{}).slice(-keep).forEach(function(k){ out[k]=o[k]; }); }catch(e){} return out;
+  }
+  function save(){
+    try{
+      var uid=me(); if(!uid||typeof NGP==='undefined') return;
+      var self={}; ['posts','arch','albums'].forEach(function(s){ if(NGP[s]&&NGP[s][uid]) self[s]=NGP[s][uid]; });
+      var others={posts:{},albums:{}};
+      Object.keys(NGP.posts||{}).filter(function(k){return k!==uid;}).slice(-25).forEach(function(k){ others.posts[k]=(NGP.posts[k]||[]).slice(0,60); if(NGP.albums&&NGP.albums[k]) others.albums[k]=NGP.albums[k]; });
+      var st=null; try{ st=DB.stories&&Object.keys(DB.stories).length?DB.stories:null; }catch(e){}
+      var j=JSON.stringify({uid:uid,t:Date.now(),self:self,others:others,stories:st});
+      if(j.length<1500000) localStorage.setItem(KEY,j);
+    }catch(e){}
+  }
+  function restore(){
+    try{
+      var j=localStorage.getItem(KEY); if(!j) return;
+      var o=JSON.parse(j), uid=me();
+      if(!uid){ try{ var d=JSON.parse(localStorage.getItem('nanogramDB')||'{}'); uid=d.currentUser&&d.currentUser.id; }catch(e){} }
+      if(!o||!uid||o.uid!==uid||typeof NGP==='undefined') return;
+      ['posts','arch','albums'].forEach(function(s){ if(o.self&&o.self[s]&&!NGP[s][uid]) NGP[s][uid]=o.self[s]; });
+      if(o.others){ ['posts','albums'].forEach(function(s){ Object.keys(o.others[s]||{}).forEach(function(k){ if(!NGP[s][k]) NGP[s][k]=o.others[s][k]; }); }); }
+      if(o.stories){
+        var now=Date.now(), ms=(typeof NG_STORY_MS!=='undefined')?NG_STORY_MS:48*3600*1000, ok={};
+        Object.keys(o.stories).forEach(function(k){ var a=(o.stories[k]||[]).filter(function(s){return s&&now-s.time<ms;}); if(a.length) ok[k]=a; });
+        if(!DB.stories||!Object.keys(DB.stories).length) DB.stories=ok;
+      }
+      try{ renderStoriesRow(); }catch(e){}
+      try{ ngPostsRepaint(); }catch(e){}
+    }catch(e){}
+  }
+  /* saqlash: mavjud snapshot vaqtlari bilan birga + postlar yangilanganda */
+  if(typeof _ngSnapSave==='function'){
+    var _s=_ngSnapSave;
+    _ngSnapSave=function(){ var x=_s.apply(this,arguments); save(); return x; };
+  }
+  if(typeof ngPostsRepaint==='function'){
+    var _r=ngPostsRepaint, t=null;
+    ngPostsRepaint=function(){ var x=_r.apply(this,arguments); clearTimeout(t); t=setTimeout(save,2500); return x; };
+  }
+  window.addEventListener('pagehide',save);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') save(); });
+  restore();
+})();
+</script>

@@ -48,6 +48,7 @@ jobs:
           python3 patches/apply_ng_dl1.py new.html || echo "::warning::patches/apply_ng_dl1.py qo'llanmadi, index.html tuzatishsiz yangilandi"
           python3 patches/apply_ng_b2.py new.html || echo "::warning::patches/apply_ng_b2.py qo'llanmadi"
           python3 patches/apply_ng_b3.py new.html || echo "::warning::patches/apply_ng_b3.py qo'llanmadi"
+          python3 patches/apply_ng_b4.py new.html || echo "::warning::patches/apply_ng_b4.py qo'llanmadi"
           mv new.html index.html
           echo "$NAME" > .drive-synced
           git config user.name "drive-sync"
