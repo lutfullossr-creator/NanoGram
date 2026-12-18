@@ -490,6 +490,253 @@ F['app/src/main/res/drawable/ic_ngdl.xml'] = r"""<vector xmlns:android="http://s
 </vector>
 """
 
+F['app/src/main/java/com/lutfullo/nanogram/NGMediaCache.kt'] = r"""package com.lutfullo.nanogram
+
+import android.content.Context
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+
+/** Cloudinary fayllari (video/rasm/ovoz) uchun diskdagi kesh: oflayn rejimda eski media ochilib turadi. */
+object NGMediaCache {
+    private const val MAX_TOTAL = 400L * 1024 * 1024
+    private const val MAX_FILE = 30L * 1024 * 1024
+    private var dir: File? = null
+    private val busy = ConcurrentHashMap<String, Boolean>()
+
+    fun init(c: Context) {
+        try {
+            val d = File(c.filesDir, "ngmedia")
+            d.mkdirs()
+            dir = d
+            Thread { trim() }.start()
+        } catch (e: Exception) {}
+    }
+
+    private fun key(u: String): String =
+        MessageDigest.getInstance("SHA-1").digest(u.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private fun eligible(u: Uri): Boolean = u.scheme == "https" && (u.host ?: "").endsWith("res.cloudinary.com")
+
+    private fun baseHeaders(): HashMap<String, String> {
+        val h = HashMap<String, String>()
+        h["Access-Control-Allow-Origin"] = "*"
+        h["Cache-Control"] = "max-age=31536000"
+        return h
+    }
+
+    fun handle(r: WebResourceRequest, ua: String): WebResourceResponse? {
+        val d = dir ?: return null
+        if (r.method != "GET" || !eligible(r.url)) return null
+        val url = r.url.toString()
+        val k = key(url)
+        val f = File(d, "$k.bin")
+        val m = File(d, "$k.m")
+        val range = r.requestHeaders["Range"] ?: r.requestHeaders["range"]
+        try {
+            if (f.exists() && m.exists() && f.length() > 0) {
+                f.setLastModified(System.currentTimeMillis())
+                return serve(f, m.readText(), range)
+            }
+            if (range == null) return fetchTee(url, k, d, ua)
+            bg(url, k, d, ua)
+        } catch (e: Exception) {}
+        return null
+    }
+
+    private class Limit(private val i: InputStream, private var left: Long) : InputStream() {
+        override fun read(): Int {
+            if (left <= 0) return -1
+            val x = i.read()
+            if (x >= 0) left--
+            return x
+        }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            val n = i.read(b, off, minOf(len.toLong(), left).toInt())
+            if (n > 0) left -= n
+            return n
+        }
+        override fun close() { i.close() }
+    }
+
+    private fun skipFully(i: InputStream, n: Long) {
+        var left = n
+        while (left > 0) {
+            val s = i.skip(left)
+            if (s <= 0) break
+            left -= s
+        }
+    }
+
+    private fun serve(f: File, mime: String, range: String?): WebResourceResponse {
+        val len = f.length()
+        val h = baseHeaders()
+        h["Accept-Ranges"] = "bytes"
+        if (range != null && range.startsWith("bytes=")) {
+            val p = range.substring(6).split(",")[0].trim().split("-")
+            val a = p.getOrNull(0)?.toLongOrNull()
+            val b = p.getOrNull(1)?.toLongOrNull()
+            val s: Long
+            val e: Long
+            if (a == null) {
+                s = maxOf(0L, len - (b ?: 0L))
+                e = len - 1
+            } else {
+                s = a
+                e = if (b == null || b >= len) len - 1 else b
+            }
+            if (s >= len || s > e) {
+                h["Content-Range"] = "bytes */$len"
+                return WebResourceResponse(mime, null, 416, "Range Not Satisfiable", h, java.io.ByteArrayInputStream(ByteArray(0)))
+            }
+            val ins = FileInputStream(f)
+            skipFully(ins, s)
+            h["Content-Range"] = "bytes $s-$e/$len"
+            h["Content-Length"] = (e - s + 1).toString()
+            return WebResourceResponse(mime, null, 206, "Partial Content", h, Limit(ins, e - s + 1))
+        }
+        h["Content-Length"] = len.toString()
+        return WebResourceResponse(mime, null, 200, "OK", h, FileInputStream(f))
+    }
+
+    private fun open(url: String, ua: String): HttpURLConnection {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000
+        c.readTimeout = 30000
+        c.instanceFollowRedirects = true
+        if (ua.isNotEmpty()) c.setRequestProperty("User-Agent", ua)
+        c.connect()
+        return c
+    }
+
+    private fun commit(tmp: File, f: File, m: File, mime: String) {
+        try {
+            m.writeText(mime)
+            if (!tmp.renameTo(f)) tmp.delete()
+        } catch (e: Exception) {
+            tmp.delete()
+        }
+        Thread { trim() }.start()
+    }
+
+    private fun fetchTee(url: String, k: String, d: File, ua: String): WebResourceResponse? {
+        val c = open(url, ua)
+        if (c.responseCode != 200) { c.disconnect(); return null }
+        val mime = (c.contentType ?: "application/octet-stream").substringBefore(";").trim()
+        val total = c.contentLengthLong
+        val ins = c.inputStream
+        val h = baseHeaders()
+        if (total > MAX_FILE) return WebResourceResponse(mime, null, 200, "OK", h, ins)
+        val tmp = File(d, "$k.tmp" + System.nanoTime())
+        val out = FileOutputStream(tmp)
+        val f = File(d, "$k.bin")
+        val m = File(d, "$k.m")
+        val tee = object : InputStream() {
+            var written = 0L
+            var dead = false
+            var done = false
+            private fun abandon() {
+                if (!dead) { dead = true; try { out.close() } catch (e: Exception) {}; tmp.delete() }
+            }
+            private fun finish() {
+                if (dead || done) return
+                done = true
+                try { out.close() } catch (e: Exception) { dead = true; tmp.delete(); return }
+                if (total < 0 || written == total) commit(tmp, f, m, mime) else tmp.delete()
+            }
+            override fun read(): Int {
+                val b = ByteArray(1)
+                val n = read(b, 0, 1)
+                return if (n <= 0) -1 else (b[0].toInt() and 0xff)
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = try { ins.read(b, off, len) } catch (e: Exception) { abandon(); throw e }
+                if (n > 0) {
+                    if (!dead) {
+                        try {
+                            out.write(b, off, n)
+                            written += n
+                            if (written > MAX_FILE) abandon()
+                        } catch (e: Exception) { abandon() }
+                    }
+                } else if (n < 0) finish()
+                return n
+            }
+            override fun close() {
+                if (!done) abandon()
+                try { ins.close() } catch (e: Exception) {}
+                try { c.disconnect() } catch (e: Exception) {}
+            }
+        }
+        return WebResourceResponse(mime, null, 200, "OK", h, tee)
+    }
+
+    private fun bg(url: String, k: String, d: File, ua: String) {
+        if (busy.putIfAbsent(k, true) != null) return
+        Thread {
+            val tmp = File(d, "$k.tmp" + System.nanoTime())
+            var ok = false
+            try {
+                val c = open(url, ua)
+                if (c.responseCode == 200 && c.contentLengthLong <= MAX_FILE) {
+                    val mime = (c.contentType ?: "application/octet-stream").substringBefore(";").trim()
+                    val total = c.contentLengthLong
+                    var written = 0L
+                    c.inputStream.use { i ->
+                        FileOutputStream(tmp).use { o ->
+                            val buf = ByteArray(16384)
+                            while (true) {
+                                val n = i.read(buf)
+                                if (n < 0) break
+                                o.write(buf, 0, n)
+                                written += n
+                                if (written > MAX_FILE) throw java.io.IOException("big")
+                            }
+                        }
+                    }
+                    if (total < 0 || written == total) {
+                        commit(tmp, File(d, "$k.bin"), File(d, "$k.m"), mime)
+                        ok = true
+                    }
+                }
+                c.disconnect()
+            } catch (e: Exception) {
+            } finally {
+                if (!ok) tmp.delete()
+                busy.remove(k)
+            }
+        }.start()
+    }
+
+    @Synchronized
+    private fun trim() {
+        val d = dir ?: return
+        val all = d.listFiles() ?: return
+        val now = System.currentTimeMillis()
+        all.filter { it.name.contains(".tmp") && now - it.lastModified() > 3600000L && !busy.containsKey(it.name.substringBefore(".tmp")) }
+            .forEach { it.delete() }
+        val bins = all.filter { it.name.endsWith(".bin") }.sortedBy { it.lastModified() }
+        var total = bins.sumOf { it.length() }
+        if (total <= MAX_TOTAL) return
+        for (b in bins) {
+            if (total <= MAX_TOTAL * 85 / 100) break
+            total -= b.length()
+            b.delete()
+            File(d, b.name.removeSuffix(".bin") + ".m").delete()
+        }
+    }
+}
+"""
+
 F['app/src/main/java/com/lutfullo/nanogram/MainActivity.kt'] = r"""package com.lutfullo.nanogram
 
 import android.Manifest
@@ -514,6 +761,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -634,12 +882,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        window.statusBarColor = Color.parseColor("#050a14")
-        window.navigationBarColor = Color.parseColor("#050a14")
+        val bg0 = Color.parseColor(if (systemDark()) "#050a14" else "#f0f4f8")
+        window.statusBarColor = bg0
+        window.navigationBarColor = bg0
+        try { NGMediaCache.init(applicationContext) } catch (e: Exception) {}
         val w = WebView(this)
         web = w
         setContentView(w)
-        w.setBackgroundColor(Color.parseColor("#050a14"))
+        w.setBackgroundColor(bg0)
         val s = w.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -665,6 +915,11 @@ class MainActivity : Activity() {
         }
 
         w.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(v: WebView?, r: WebResourceRequest?): WebResourceResponse? {
+                if (r == null) return null
+                return try { NGMediaCache.handle(r, ua) } catch (e: Exception) { null }
+            }
+
             override fun shouldOverrideUrlLoading(v: WebView?, r: WebResourceRequest?): Boolean {
                 val u = r?.url ?: return true
                 val sch = u.scheme ?: ""

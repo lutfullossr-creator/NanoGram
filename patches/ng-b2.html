@@ -1,0 +1,56 @@
+<script id="ng-b2">
+/* NG-B2: offline media restore, reels snapshot */
+(function(){
+  function med(arr){
+    try{ (arr||[]).forEach(function(m){
+      if(m && !m.mediaData && (m.hasMedia||m.mediaType) && typeof m.mediaUrl==='string' && /^https?:/.test(m.mediaUrl)) m.mediaData=m.mediaUrl;
+    }); }catch(e){}
+    return arr;
+  }
+  window._ngMedRestore=med;
+  /* snapshotdan tiklangan xabarlar */
+  try{
+    if(DB && DB.messages) Object.keys(DB.messages).forEach(function(k){med(DB.messages[k]);});
+    if(DB && DB.groupMessages) Object.keys(DB.groupMessages).forEach(function(k){med(DB.groupMessages[k]);});
+  }catch(e){}
+  /* reels snapshot */
+  var KEY='ng_reels_snap', st=null;
+  function clean(r){
+    var c={}; for(var k in r){ if(k==='_snap'||k==='mediaData'||k==='dataUrl') continue; var v=r[k]; if(typeof v==='string'&&v.length>1500&&!/^https?:/.test(v)) continue; c[k]=v; }
+    return c;
+  }
+  function save(){
+    try{
+      var a=(typeof _reelsAllData!=='undefined'?_reelsAllData:[]).filter(function(r){return r&&r.id&&!r._snap}).slice(0,30);
+      if(!a.length) return;
+      localStorage.setItem(KEY,JSON.stringify(a.map(clean)));
+    }catch(e){}
+  }
+  if(typeof renderReelsFeedFiltered==='function'){
+    var _r=renderReelsFeedFiltered;
+    renderReelsFeedFiltered=function(){ var x=_r.apply(this,arguments); clearTimeout(st); st=setTimeout(save,3000); return x; };
+  }
+  function seed(){
+    try{
+      if(typeof _reelsAllData==='undefined'||_reelsAllData.length) return;
+      var j=localStorage.getItem(KEY); if(!j) return;
+      var a=JSON.parse(j); if(!a||!a.length) return;
+      a.forEach(function(r){r._snap=1;});
+      _reelsAllData=a;
+      try{ if(typeof _reelsData!=='undefined'&&!_reelsData.length) _reelsData=a.slice(); }catch(e){}
+      renderReelsFeedFiltered();
+    }catch(e){}
+  }
+  if(typeof initReels==='function'){
+    var _i=initReels;
+    initReels=function(){ var x=_i.apply(this,arguments); setTimeout(seed,2500); return x; };
+  }
+  setInterval(function(){
+    try{
+      if(typeof _reelsAllData==='undefined') return;
+      var live=_reelsAllData.some(function(r){return !r._snap}), snap=_reelsAllData.some(function(r){return r._snap});
+      if(live&&snap){ _reelsAllData=_reelsAllData.filter(function(r){return !r._snap}); renderReelsFeedFiltered(); }
+    }catch(e){}
+  },3000);
+})();
+</script>
