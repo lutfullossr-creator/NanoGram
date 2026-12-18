@@ -1,0 +1,31 @@
+<script id="ng-b5">
+/* NG-B5: chatda rasm / video / ovoz / fayl har doim ko'rinsin (mediaType yoki mediaData yetishmasa ham tiklanadi) */
+(function(){
+  if(typeof renderMsgContent!=='function') return;
+  var MAP={photo:'image',picture:'image',img:'image',image:'image',gif:'image',sticker:'image',
+    video:'video',videonote:'video',voice:'voice',voicenote:'voice',ptt:'voice',audio:'audio',music:'audio',
+    file:'file',document:'file',doc:'file',attachment:'file'};
+  function guess(u,name){
+    var x=String(name||u||'').split('?')[0].split('#')[0].toLowerCase().split('.').pop();
+    if(/^(jpe?g|png|webp|gif|bmp|heic|avif)$/.test(x)) return 'image';
+    if(/^(mp4|mov|mkv|3gp|avi)$/.test(x)) return 'video';
+    if(/^(mp3|ogg|oga|m4a|wav|aac|opus|webm)$/.test(x)) return /\/video\/upload\//.test(u||'')&&x==='webm'?'voice':'audio';
+    return 'file';
+  }
+  function fix(m){
+    try{
+      if(!m||typeof m!=='object') return;
+      var u=m.mediaData||m.mediaUrl||m.fileUrl||m.url;
+      if(typeof u!=='string'||!/^(https?:|data:|blob:)/.test(u)) return;
+      if(!m.mediaData) m.mediaData=u;
+      var t=m.mediaType&&MAP[String(m.mediaType).toLowerCase().replace(/[^a-z]/g,'')];
+      if(!t&&(m.hasMedia||m.mediaUrl||m.fileUrl||m.fileName)) t=guess(u,m.fileName);
+      if(t) m.mediaType=t;
+      if(m.mediaType==='file'&&!m.fileName){ var n=String(u).split('?')[0].split('/').pop(); if(n) m.fileName=decodeURIComponent(n); }
+    }catch(e){}
+  }
+  window._ngFixMedia=fix;
+  var _o=renderMsgContent;
+  renderMsgContent=function(m){ fix(m); return _o.apply(this,arguments); };
+})();
+</script>
