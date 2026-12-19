@@ -10446,12 +10446,15 @@ function renderMsgContent(m){
     const ext=(m.fileName||'file').split('.').pop().toUpperCase();
     const icons={'APK':'📦','PDF':'📄','ZIP':'🗜️','RAR':'🗜️','MP4':'🎬','MP3':'🎵','DOC':'📝','DOCX':'📝','XLS':'📊','HTML':'🌐','HTM':'🌐','JS':'🟨','JSON':'🧾','MD':'📝','TXT':'📃','CSS':'🎨','PY':'🐍'};
     const ico=icons[ext]||'📎';
-    return `<div class="msg-file-wrap" onclick="downloadFile('${m.mediaData}','${escHtml(m.fileName||'file')}')">
-      <span class="msg-file-icon">${ico}</span>
+    const _code=window.ngIsCode&&ngIsCode(m.fileName), _own=!!(DB.currentUser&&m.from===DB.currentUser.id);
+    const _col={HTML:'#f0652f',HTM:'#f0652f',JS:'#d9a400',MJS:'#d9a400',JSON:'#6e6e73',CSS:'#2f7ff0',MD:'#5a5a5f',TXT:'#8e8e93',PY:'#3572a5',CSV:'#1f9d55',XLS:'#1f9d55',XLSX:'#1f9d55',PDF:'#e5372b',ZIP:'#af52de',RAR:'#af52de',APK:'#30b358',DOC:'#2b6cd9',DOCX:'#2b6cd9',SVG:'#ff8a00'}[ext]||'#0a84ff';
+    const _nm=escHtml(m.fileName||'file');
+    return `<div class="msg-file-wrap ngf" onclick="downloadFile('${m.mediaData}','${_nm}')">
+      <span class="ngf-ic" style="background:${_col}">${escHtml(ext.slice(0,4))}</span>
       <div class="msg-file-info">
         <div class="msg-file-name">${escHtml(m.fileName||'Fayl')}</div>
-        <div class="msg-file-size">${m.fileSize||''}</div>
-        <div class="msg-file-dl">${(window.ngIsCode&&ngIsCode(m.fileName))?('▶ Ochish'+(DB.currentUser&&m.from===DB.currentUser.id?' · Tahrirlash':'')):'⬇ Yuklab olish'}</div>
+        <div class="msg-file-size">${escHtml(ext)}${m.fileSize?' · '+m.fileSize:''}</div>
+        <div class="ngf-act">${_code?`<span class="ngf-b p">▶ Ochish</span>${_own?'<span class="ngf-b" data-ng-ed="1">✎ Tahrir</span>':''}<span class="ngf-b ngf-dl" onclick="event.stopPropagation();downloadFile('${m.mediaData}','${_nm}')">⬇ Yuklash</span>`:`<span class="ngf-b p">⬇ Yuklab olish</span>`}</div>
       </div>
     </div>`;
   }
@@ -26813,14 +26816,14 @@ window.doTranslate=async function(mid,key,lang){
 #ngc{position:fixed;inset:0;z-index:2147483000;display:none;flex-direction:column;background:#1c1c1e;color:#e5e5ea;font:14px -apple-system,system-ui,sans-serif;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
 #ngc.on{display:flex;animation:ngcIn .22s ease}
 @keyframes ngcIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-#ngc button{font:inherit;color:inherit;background:#2c2c2e;border:0;border-radius:10px;padding:7px 11px;cursor:pointer;transition:transform .12s,background .15s}
+#ngc button{font:inherit;color:inherit;background:#2c2c2e;border:0;border-radius:12px;padding:11px 16px;min-height:44px;font-size:15px;font-weight:600;cursor:pointer;transition:transform .12s,background .15s}
 #ngc button:active{transform:scale(.92);background:#3a3a3c}
 #ngc button.on,#ngc button.p{background:#0a84ff;color:#fff}
 .ngc-h{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #38383a}
 .ngc-n{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ngc-x{font-size:11px;background:#3a3a3c;border-radius:6px;padding:2px 6px;margin-left:6px}
 #ngc-st{font-size:12px}
-.ngc-t{display:flex;gap:6px;padding:6px 10px;overflow-x:auto}
+.ngc-t{display:flex;gap:8px;padding:8px 10px;overflow-x:auto}.ngc-t button{flex:none}.ngc-h button{min-width:46px;font-size:19px}
 .ngc-m{flex:1;min-height:0;display:flex}
 .ngc-sc{flex:1;overflow:auto;display:flex;position:relative;font:12.5px/19px ui-monospace,Menlo,Consolas,monospace}
 .ngc-g{padding:10px 8px;text-align:right;color:#636366;user-select:none;white-space:pre;position:sticky;left:0;background:#1c1c1e}
@@ -26836,8 +26839,17 @@ window.doTranslate=async function(mid,key,lang){
 .ngc-term{height:36%;min-height:96px;display:flex;flex-direction:column;background:#000;border-top:1px solid #38383a}
 .ngc-o{flex:1;overflow:auto;padding:8px 10px;font:12px/17px ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
 .ngc-o .e{color:#ff453a}.ngc-o .w{color:#ffd60a}.ngc-o .i{color:#64d2ff}.ngc-o .r{color:#30d158}
-.ngc-i{display:flex;gap:6px;padding:6px 10px;border-top:1px solid #222;font:13px ui-monospace,monospace;color:#30d158}
+.ngc-i{display:flex;gap:6px;padding:6px 10px;border-top:1px solid #222;font:15px ui-monospace,monospace;color:#30d158;align-items:center;padding:8px 10px}
 .ngc-i input{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit}
+.msg-file-wrap.ngf{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(127,127,127,.14);min-width:250px;max-width:320px;cursor:pointer;transition:transform .12s}
+.msg-file-wrap.ngf:active{transform:scale(.97)}
+.ngf-ic{flex:none;position:relative;overflow:hidden;width:54px;height:62px;border-radius:11px;color:#fff;font:800 13px/62px -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.3px;box-shadow:inset 0 -14px 18px rgba(0,0,0,.14)}
+.ngf-ic::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 13px 13px 0;border-color:transparent rgba(255,255,255,.6) rgba(0,0,0,.2) transparent}
+.ngf .msg-file-name{font-size:15px}.ngf .msg-file-size{font-size:12px;margin-top:3px}
+.ngf-act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.ngf-b{font-size:14px;font-weight:700;padding:10px 18px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;background:rgba(127,127,127,.3);color:inherit;white-space:nowrap}.ngf-b:active{opacity:.7}
+.ngf-b.p{background:#0a84ff;color:#fff}
+.ngc-tb{border-collapse:collapse;font-size:12px}.ngc-tb td,.ngc-tb th{border:1px solid #38383a;padding:4px 8px;white-space:nowrap}.ngc-tb th{background:#2c2c2e}
 #ngc-lv{font-size:11px;font-weight:700;color:#30d158;animation:ngcB 1.2s infinite}@keyframes ngcB{50%{opacity:.3}}</style>
 <script id="ngc-js">/* NG-CODE-1: fayl ko'ruvchi + terminal (sandbox'da ishlaydi) */
 (function(){try{
@@ -26871,6 +26883,8 @@ function md(s){
    .replace(/\n{2,}/g,'<br><br>');
   return s.replace(/\u0000(\d+)\u0000/g,function(_,i){return b[i]});
 }
+function csv(t){var r=t.split(/\r?\n/).slice(0,500).map(function(l){return l.split(/[,;\t]/)});return '<table class="ngc-tb">'+r.map(function(x,i){var g=i?'td':'th';return '<tr>'+x.map(function(c){return '<'+g+'>'+esc(c)+'</'+g+'>'}).join('')+'</tr>'}).join('')+'</table>'}
+function rend(){S.md.innerHTML=S.ext==='csv'?csv(S.txt):md(S.txt)}
 function bridge(){
   var P=parent;function s(x){try{if(typeof x==='string')return x;if(x instanceof Error)return x.stack||x.message;return JSON.stringify(x,null,1)}catch(e){return String(x)}}
   ['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){P.postMessage({ngc:1,k:k,a:[].map.call(arguments,s)},'*');o.apply(console,arguments)}});
@@ -26914,7 +26928,7 @@ function view(){
 }
 function tab(t){
   S.tab=t;
-  if(t==='out'){if(S.mdv)S.md.innerHTML=md(S.txt);else if(!S.ran)run(1)}
+  if(t==='out'){if(S.mdv)rend();else if(!S.ran)run(1)}
   view();
 }
 function run(stay){
@@ -26951,7 +26965,7 @@ function liveOn(){
   S.lf=function(sn){
     var v=sn.val();if(!v||typeof v.t!=='string'||v.t===S.txt)return;
     S.txt=v.t;paint();$('ngc-lv').style.display='';log('i','● LIVE: egasi faylni yangiladi');check(1);
-    if(S.mdv&&S.tab==='out')S.md.innerHTML=md(S.txt);else if(S.ran)run(1);
+    if(S.mdv&&S.tab==='out')rend();else if(S.ran)run(1);
   };
   S.lr.on('value',S.lf,function(){});
 }
@@ -26995,8 +27009,8 @@ async function open(url,name,mine,mid,key){
     S.tc.style.display=S.to.style.display=S.ed.style.display=S.rn.style.display='none';$('ngc-term').style.display='none'}
   else{
     try{S.txt=await(await fetch(url)).text()}catch(e){if(window.notif)notif('Faylni ochib bo\'lmadi','error');return downloadFile(url,name)}
-    var pv=/^(html?|svg|md|markdown)$/.test(S.ext);
-    S.mdv=/^(md|markdown)$/.test(S.ext);
+    var pv=/^(html?|svg|md|markdown|csv)$/.test(S.ext);
+    S.mdv=/^(md|markdown|csv)$/.test(S.ext);
     S.tc.style.display='';S.ed.style.display=mine?'':'none';S.orig=S.txt;S.to.style.display=pv?'':'none';S.rn.style.display=/^(html?|m?js)$/.test(S.ext)?'':'none';$('ngc-term').style.display='';
     paint();S.tab='code';
     if(S.mdv)tab('out');
@@ -27005,10 +27019,10 @@ async function open(url,name,mine,mid,key){
   if(!S.img){log('i','NanoGram terminal · help yozing');check();S.lw=0;liveOn()}
 }
 document.addEventListener('click',function(e){
-  var w=e.target.closest&&e.target.closest('.msg-file-wrap');if(!w)return;
+  var w=e.target.closest&&e.target.closest('.msg-file-wrap');if(!w||e.target.closest('.ngf-dl'))return;
   var m=/downloadFile\('([^']*)','([^']*)'\)/.exec(w.getAttribute('onclick')||'');
   if(!m||!window.ngIsCode(m[2]))return;
-  var b=w.closest('.msg,[data-mine]');e.stopPropagation();e.preventDefault();open(m[1],m[2],b?(b.classList.contains('mine')||b.dataset.mine==='true'):true,b&&b.dataset.mid,b&&b.dataset.key);
+  var b=w.closest('.msg,[data-mine]');e.stopPropagation();e.preventDefault();var ed=!!e.target.closest('[data-ng-ed]');open(m[1],m[2],b?(b.classList.contains('mine')||b.dataset.mine==='true'):true,b&&b.dataset.mid,b&&b.dataset.key).then(function(){if(ed&&S.mine&&!S.img&&!S.edit)S.ed.onclick()});
 },true);
 window.NGC={hl:hl,md:md,ext:ext};
 }catch(err){console.error('NG-CODE-1',err)}})();
