@@ -26891,12 +26891,12 @@ function tab(t){
 function run(stay){
   var e=S.ext;
   if(!/^(html?|svg|m?js)$/.test(e)){log('i','Bu turni ishga tushirib bo\'lmaydi: .'+e);return}
-  if(!stay&&check(1)){log('w','Xato bor, baribir ishga tushirilmoqda...')}
+  if(!stay&&S.txt.length<300000&&check(1)){log('w','Xato bor, baribir ishga tushirilmoqda...')}
   var d;
   if(/^m?js$/.test(e))d=BR+'<script'+(e==='mjs'?' type="module"':'')+'>'+S.txt.replace(/<\/script/gi,'<\\/script')+'<\/script>';
   else if(e==='svg')d=S.txt;
   else d=/<head[^>]*>/i.test(S.txt)?S.txt.replace(/<head[^>]*>/i,function(x){return x+BR}):BR+S.txt;
-  S.ran=1;log('i','▶ '+S.name);S.f.srcdoc=d;
+  S.ran=1;log('i','▶ '+S.name);if(d.length>150000){try{if(S.bu)URL.revokeObjectURL(S.bu);S.bu=URL.createObjectURL(new Blob([d],{type:'text/html'}));S.f.removeAttribute('srcdoc');S.f.src=S.bu}catch(x){S.f.srcdoc=d}}else{S.f.removeAttribute('src');S.f.srcdoc=d}
   if(/^(html?|svg)$/.test(e)&&!stay)S.tab='out';
   view();
 }
@@ -26973,7 +26973,7 @@ async function open(url,name,mine,mid,key){
     if(S.mdv)tab('out');
   }
   view();S.root.classList.add('on');
-  if(!S.img){log('i','NanoGram terminal · help yozing');check();S.lw=0;liveOn()}
+  if(!S.img){log('i','NanoGram terminal · help yozing');if(S.txt.length<300000)check();else log('i','Katta fayl: avtomatik tekshiruv o\u02BBchirilgan');S.lw=0;liveOn()}
 }
 document.addEventListener('click',function(e){
   var w=e.target.closest&&e.target.closest('.msg-file-wrap');if(!w||e.target.closest('.ngf-dl'))return;
@@ -27052,6 +27052,31 @@ window.NGC={hl:hl,md:md,ext:ext};
   function purge(){ try{ [DB.messages,DB.groupMessages].forEach(function(o){ Object.keys(o||{}).forEach(function(k){ var a=o[k]; if(!Array.isArray(a)) return; for(var i=a.length-1;i>=0;i--) if(a[i]&&a[i]._ngUp&&!active[a[i].id]) a.splice(i,1); }); }); }catch(e){} }
   setTimeout(function(){ purge(); resume(); },5000);
   window.addEventListener('online',function(){ setTimeout(resume,1500); });
+})();
+</script>
+
+<style id="ng-b9-css">
+/* fayl kartochkasi: ixcham tugmalar */
+.msg-file-wrap.ngf{min-width:0;max-width:300px;gap:10px;padding:9px 10px;border-radius:14px}
+.ngf-ic{width:42px;height:48px;border-radius:9px;font:800 11px/48px -apple-system,system-ui,sans-serif}
+.ngf-ic::after{border-width:0 10px 10px 0}
+.ngf .msg-file-name{font-size:14px}.ngf .msg-file-size{font-size:11px;margin-top:2px}
+.ngf-act{gap:6px;margin-top:6px}
+.ngf-b{font-size:12px;font-weight:600;padding:4px 10px;min-height:26px;border-radius:8px}
+/* chatga tez-tez bosilganda animatsiya aralashmasin */
+#chat-window{will-change:transform}
+</style>
+<script id="ng-b9">
+/* NG-B9: chatni ochish/yopishni qulflash (tez bosishda animatsiya buzilmasin) */
+(function(){
+  function lock(name,ms){
+    var f=window[name]; if(typeof f!=='function'||f._b9) return;
+    var last=0;
+    var w=function(){ var n=Date.now(); if(n-last<ms) return; last=n; return f.apply(this,arguments); };
+    w._b9=1; window[name]=w;
+  }
+  lock('openChatWith',450); lock('openGroupChat',450); lock('closeChatWindow',300);
+  if(typeof closeGroupInfo==='function') lock('closeGroupInfo',300);
 })();
 </script>
 
