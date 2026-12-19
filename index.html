@@ -26935,7 +26935,7 @@ function build(){
   +'<div class="ngc-term" id="ngc-term"><div class="ngc-o" id="ngc-o"></div><div class="ngc-i"><span>$</span><input id="ngc-in" placeholder="help · run · check · JS" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div>';
   document.body.appendChild(r);
   S.root=r;['sc','g','c','ta','md','f','o','st','tc','to','ed','rn','rs'].forEach(function(k){S[k]=$('ngc-'+k)});S.out=S.o;
-  S.tc.onclick=function(){tab('code')};S.to.onclick=function(){tab('out')};S.rn.onclick=function(){run()};
+  S.tc.onclick=function(){tab('code')};S.to.onclick=function(){tab('out')};S.rn.onclick=function(){/*NG-B10*/if(/^(html?|svg)$/.test(S.ext)){S.tab='out';view();S.st.textContent='⏳'}requestAnimationFrame(function(){setTimeout(function(){run();if(S.st.textContent==='⏳')S.st.textContent=''},0)})};
   $('ngc-b').onclick=function(){liveOff();r.classList.remove('on');S.f.srcdoc='';S.ran=0};
   function rsv(){S.rs.style.display=S.mine&&!S.img&&S.txt!==S.orig?'':'none'}S.rsv=rsv;
   $('ngc-sh').onclick=function(){if(S.mid&&window.forwardMsg){$('ngc-b').onclick();forwardMsg(S.mid,S.key)}else if(navigator.share){navigator.share({files:[new File([S.txt||''],S.name)]}).catch(function(){})}else $('ngc-dl').click()};
