@@ -23846,7 +23846,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   ['#chat-window.open',shown,function(){fn('closeChatWindow')}],
   ['#cm-menu',shown,function(e){e.classList.remove('in');setTimeout(function(){try{e.remove()}catch(x){}},120)}],
   ['#msg-ctx-menu',shown,function(){fn('removeCtxMenu')}],
-  ['#ng-vv.open',shown,function(){fn('ngCloseVideo')}]
+  ['#ng-vv.open',shown,function(){fn('ngCloseVideo')}],
+  /*NG-B11*/['.es-bd.in',shown,function(){try{window.EdiStore&&EdiStore.close()}catch(e){}}],
+  ['#ngc.on',shown,function(){var b=document.getElementById('ngc-b');if(b)b.click()}]
  ];
  function z(e){var c=cs(e),v=c?parseInt(c.zIndex,10):0;return isNaN(v)?0:v}
  function top(){
