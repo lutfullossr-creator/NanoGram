@@ -802,6 +802,8 @@ object NGMediaCache {
     private const val MAX_FILE = 30L * 1024 * 1024
     private var dir: File? = null
     private val busy = ConcurrentHashMap<String, Boolean>()
+    // fon yuklash: bitta navbat (sekin tarmoqda chat qotib qolmasligi uchun)
+    private val ex = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun init(c: Context) {
         try {
@@ -882,7 +884,7 @@ object NGMediaCache {
                 }
             }
             if (range == null) return fetchTee(url, k, d, ua)
-            bg(url, k, d, ua)
+            if ((range ?: "").startsWith("bytes=0-")) bg(url, k, d, ua)
         } catch (e: Exception) {}
         return null
     }
@@ -1019,8 +1021,8 @@ object NGMediaCache {
     }
 
     private fun bg(url: String, k: String, d: File, ua: String) {
-        if (busy.putIfAbsent(k, true) != null) return
-        Thread {
+        if (busy.size > 6 || busy.putIfAbsent(k, true) != null) return
+        ex.execute {
             val tmp = File(d, "$k.tmp" + System.nanoTime())
             var ok = false
             try {
@@ -1052,7 +1054,7 @@ object NGMediaCache {
                 if (!ok) tmp.delete()
                 busy.remove(k)
             }
-        }.start()
+        }
     }
 
     @Synchronized

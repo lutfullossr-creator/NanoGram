@@ -1,0 +1,69 @@
+<script id="ng-b8">
+/* NG-B8: fayl avval telefon xotirasiga (IndexedDB) saqlanadi, chatda darrov ko'rinadi, keyin yuboriladi; internet bo'lganda o'zi davom etadi */
+(function(){
+  window.ngSlow=function(){ try{ var c=navigator.connection; return !!(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||''))); }catch(e){ return false; } };
+  window.ngFileDl=function(el){ try{ downloadFile(el.getAttribute('data-u'),el.getAttribute('data-n')); }catch(e){} };
+  var DBN='ng_outbox', ST='o', active={};
+  function idb(){
+    return new Promise(function(res,rej){
+      try{ var r=indexedDB.open(DBN,1); r.onupgradeneeded=function(){ r.result.createObjectStore(ST,{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }catch(e){ rej(e); }
+    });
+  }
+  function tx(mode,fn){ return idb().then(function(d){ return new Promise(function(res,rej){ var t=d.transaction(ST,mode),s=t.objectStore(ST),q=fn(s); t.oncomplete=function(){ res(q&&q.result); }; t.onerror=t.onabort=function(){ rej(t.error); }; }); }); }
+  var put=function(r){ return tx('readwrite',function(s){ return s.put(r); }); };
+  var del=function(id){ return tx('readwrite',function(s){ return s.delete(id); }).catch(function(){}); };
+  var all=function(){ return tx('readonly',function(s){ return s.getAll(); }).then(function(a){ return a||[]; }); };
+  function list(rec){
+    if(rec.gid){ if(!DB.groupMessages) DB.groupMessages={}; return DB.groupMessages[rec.gid]||(DB.groupMessages[rec.gid]=[]); }
+    if(!DB.messages) DB.messages={}; return DB.messages[rec.key]||(DB.messages[rec.key]=[]);
+  }
+  function rerender(rec){
+    try{
+      if(rec.gid){ if(typeof currentGroupId!=='undefined'&&currentGroupId===rec.gid){ renderGroupChatWindow(rec.gid); } try{ renderGroupList(); }catch(e){} }
+      else { if(typeof currentChatUserId!=='undefined'&&currentChatUserId===rec.to){ renderChatWindow(rec.key); } try{ renderChats(); }catch(e){} }
+    }catch(e){}
+  }
+  function mk(rec,url){
+    var f=rec.type, t=f==='image'?'[Rasm]':f==='video'?'[Video]':f==='audio'?'[MP3: '+(rec.name||'audio')+']':f==='file'?'[Fayl: '+rec.name+']':'[Media]';
+    var m={id:rec.id,from:DB.currentUser.id,text:t,mediaType:f,mediaData:url,fileName:rec.name||'',fileSize:rec.sizeTxt||'',mediaDuration:rec.dur||'',time:rec.at,sent:true,read:false};
+    if(rec.gid){ m.gid=rec.gid; } else { m.to=rec.to; }
+    return m;
+  }
+  function run(rec,blob){
+    if(active[rec.id]) return Promise.resolve(); active[rec.id]=1;
+    try{ if(!DB||!DB.currentUser){ delete active[rec.id]; return Promise.resolve(); } }catch(e){ delete active[rec.id]; return Promise.resolve(); }
+    var arr=list(rec), local=null, burl=URL.createObjectURL(blob);
+    for(var i=0;i<arr.length;i++) if(arr[i].id===rec.id){ local=arr[i]; break; }
+    if(!local){ local=mk(rec,burl); local._ngUp=1; arr.push(local); } else { local.mediaData=burl; local._ngUp=1; }
+    rerender(rec);
+    var ut=rec.type==='image'?'_image_skip_compress':rec.type;
+    return uploadToStorage(blob,rec.id,ut).then(function(url){
+      delete active[rec.id];
+      if(!url){
+        rec.tries=(rec.tries||0)+1;
+        if(rec.tries>=6||navigator.onLine!==false&&rec.tries>=3){ del(rec.id); var k=arr.indexOf(local); if(k>-1) arr.splice(k,1); rerender(rec); try{ notif('Fayl yuborilmadi','error',4000); }catch(e){} return; }
+        put(rec); try{ notif('Yuborilmadi — internet kelganda o\u02BBzi yuboriladi','error',4500); }catch(e){}
+        return;
+      }
+      var m=mk(rec,url); var k2=arr.indexOf(local); if(k2>-1) arr[k2]=m; else arr.push(m);
+      if(rec.gid) fbSendGroupMsg(rec.gid,m); else fbSendMsg(rec.key,m);
+      del(rec.id); rerender(rec);
+      try{ notif('\u2705 Yuborildi!','success',1500); }catch(e){}
+    }).catch(function(e){ delete active[rec.id]; console.error('ng-b8',e); });
+  }
+  window._ngSendMediaFlow=function(o){
+    var blob=o.fileOrBlob, rec={id:'m_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),type:o.type,name:o.file.name||'',sizeTxt:fmtSize(o.file.size),dur:o.audioDuration||'',key:o.key,gid:o.gid||null,to:o.to||null,at:Date.now(),tries:0};
+    try{ if(o.type==='audio') window._ngCacheMedia&&_ngCacheMedia(rec.id,blob); }catch(e){}
+    /* 1) avval telefon xotirasiga saqlanadi */
+    rec.blob=blob;
+    return put(rec).catch(function(){}).then(function(){ return run(rec,blob); });
+  };
+  function resume(){
+    all().then(function(a){ a.forEach(function(r){ if(r&&r.blob&&!active[r.id]) run(r,r.blob); }); }).catch(function(){});
+  }
+  /* eski blob: bubble'lar saqlanib qolmasin */
+  function purge(){ try{ [DB.messages,DB.groupMessages].forEach(function(o){ Object.keys(o||{}).forEach(function(k){ var a=o[k]; if(!Array.isArray(a)) return; for(var i=a.length-1;i>=0;i--) if(a[i]&&a[i]._ngUp&&!active[a[i].id]) a.splice(i,1); }); }); }catch(e){} }
+  setTimeout(function(){ purge(); resume(); },5000);
+  window.addEventListener('online',function(){ setTimeout(resume,1500); });
+})();
+</script>
