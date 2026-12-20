@@ -799,13 +799,13 @@ class NGUpdateJob : android.app.job.JobService() {
 
 object NGL {
     private val T = hashMapOf(
-        "dl_run" to arrayOf(NGL.t(c, "dl_run"), "Downloading\u2026", "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430\u2026"),
-        "dl_done" to arrayOf(NGL.t(c, "dl_done"), "Downloaded \u00B7 tap to open", "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u00B7 \u043d\u0430\u0436\u043c\u0438\u0442\u0435, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043a\u0440\u044b\u0442\u044c"),
-        "inst_done" to arrayOf(NGL.t(c, "inst_done"), "Downloaded \u00B7 tap to install", "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u00B7 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438"),
+        "dl_run" to arrayOf("Yuklab olinmoqda\u2026", "Downloading\u2026", "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430\u2026"),
+        "dl_done" to arrayOf("Yuklab olindi \u00B7 ochish uchun bosing", "Downloaded \u00B7 tap to open", "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u00B7 \u043d\u0430\u0436\u043c\u0438\u0442\u0435, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043a\u0440\u044b\u0442\u044c"),
+        "inst_done" to arrayOf("Yuklandi \u00B7 o'rnatish uchun bosing", "Downloaded \u00B7 tap to install", "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u00B7 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438"),
         "fail" to arrayOf("Yuklab bo'lmadi: ", "Download failed: ", "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c: "),
-        "wait_net" to arrayOf(NGL.t(c, "wait_net"), "Waiting for internet\u2026 will resume", "\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430\u2026 \u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u0441\u044f"),
-        "net_lost" to arrayOf(NGL.t(c, "net_lost"), "Connection lost \u2014 resuming\u2026", "\u0421\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u043e\u0442\u0435\u0440\u044f\u043d\u043e \u2014 \u0432\u043e\u0437\u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435\u2026"),
-        "saving" to arrayOf(NGL.t(c, "saving"), "Saving\u2026", "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u0435\u2026"),
+        "wait_net" to arrayOf("Internet kutilmoqda\u2026 qaytgach davom etadi", "Waiting for internet\u2026 will resume", "\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430\u2026 \u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u0441\u044f"),
+        "net_lost" to arrayOf("Internet uzildi \u2014 davom ettirilmoqda\u2026", "Connection lost \u2014 resuming\u2026", "\u0421\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u043e\u0442\u0435\u0440\u044f\u043d\u043e \u2014 \u0432\u043e\u0437\u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435\u2026"),
+        "saving" to arrayOf("Saqlanmoqda\u2026", "Saving\u2026", "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u0435\u2026"),
         "upd_title" to arrayOf("NanoGram yangilanishi", "NanoGram update", "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 NanoGram"),
         "upd_new" to arrayOf("NanoGram yangilandi \u2014 ", "NanoGram updated \u2014 ", "NanoGram \u043e\u0431\u043d\u043e\u0432\u043b\u0451\u043d \u2014 "),
         "upd_text" to arrayOf("Yangi versiya tayyor. Yangilash uchun bosing.", "A new version is ready. Tap to update.", "\u041d\u043e\u0432\u0430\u044f \u0432\u0435\u0440\u0441\u0438\u044f \u0433\u043e\u0442\u043e\u0432\u0430. \u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f."),
