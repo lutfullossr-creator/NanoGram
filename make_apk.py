@@ -526,9 +526,22 @@ object NGDl {
     }
 
     // Ilova yangilanishi (APK): yuklaydi (davom ettirib), bildirishnoma + progress, keyin o'rnatishni ochadi
-    fun apk(c: Context, url: String, js: (String) -> Unit) {
+    private val apkBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var apkJs: ((String) -> Unit)? = null
+    @Volatile private var apkP = -1
+    fun apkRunning(): Boolean = apkBusy.get()
+
+    fun apk(c: Context, url: String, js0: ((String) -> Unit)?) {
+        if (js0 != null) apkJs = js0
+        // Allaqachon yuklanyapti: ikkinchi yuklashni boshlamaymiz, faqat holatni ko'rsatamiz
+        if (!apkBusy.compareAndSet(false, true)) {
+            try { js0?.invoke("start"); if (apkP >= 0) js0?.invoke("p:" + apkP) } catch (e: Throwable) {}
+            return
+        }
+        val js: (String) -> Unit = { m -> try { apkJs?.invoke(m) } catch (e: Throwable) {} }
         val id = "apk"
         cancelled.remove(id)
+        apkP = -1
         NGDlService.hold(c)
         js("start")
         Thread {
@@ -538,7 +551,7 @@ object NGDl {
             val dest = File(c.cacheDir, "update.apk")
             try {
                 pull(c, id, url, "", part, title) { o ->
-                    if (o.optString("s") == "p" && o.optInt("p", -1) >= 0) js("p:" + o.optInt("p"))
+                    if (o.optString("s") == "p" && o.optInt("p", -1) >= 0) { apkP = o.optInt("p"); js("p:" + o.optInt("p")) }
                 }
                 if (part.length() < 100000L) throw Exception("fayl kichik")
                 dest.delete()
@@ -559,6 +572,7 @@ object NGDl {
                 js("error:" + msg)
             } finally {
                 cancelled.remove(id)
+                apkBusy.set(false)
                 NGDlService.release(c)
             }
         }.start()
@@ -765,7 +779,7 @@ object NGUpdate {
             try { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } catch (e: Throwable) {}
             return
         }
-        NGDl.apk(a.applicationContext, u) { }
+        NGDl.apk(a.applicationContext, u, null)
     }
 }
 

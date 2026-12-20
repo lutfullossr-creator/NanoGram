@@ -21835,7 +21835,7 @@ function card(a,k){
    var url=a.url||(as&&as.browser_download_url)||'',tag=r?r.tag_name:'',n=num(tag);
    var isAlt=st.pk&&st.pk!==a.pkg;
    if(st.self){var vn=num(st.v);
-    if(url&&n&&vn&&vn<n){info.textContent=''+_ngt('ngx_329')+' '+tag+' (sizda v'+st.v+')';set(_ngt('ngx_497'),null,'refresh');btn.onclick=function(){/* NG-STORE-1 */var N=window.NGNative;if(N&&typeof N.installApk==='function'){window.__esBtn={set:set,info:info,n:a.name};try{N.installApk(url,a.name)}catch(e){info.textContent=e.message}}else window.open(url,'_blank')}}
+    if(url&&n&&vn&&vn<n){info.textContent=''+_ngt('ngx_329')+' '+tag+' (sizda v'+st.v+')';set(_ngt('ngx_497'),null,'refresh');/*NG-B12*/try{if(window.Android&&Android.apkRunning&&Android.apkRunning()){window.__esBtn={set:set,info:info,n:a.name};Android.installApk(url,a.name)}}catch(e){}btn.onclick=function(){/* NG-STORE-1 */var N=window.NGNative;if(N&&typeof N.installApk==='function'){window.__esBtn={set:set,info:info,n:a.name};try{N.installApk(url,a.name)}catch(e){info.textContent=e.message}}else window.open(url,'_blank')}}
     else{info.textContent=_ngt('ngx_330')+(st.v&&st.v!=='?'?': v'+st.v:'')+' '+_ngt('ngx_498')+'';set('Ochiq','w')}
     return}
    if(st.v&&(isAlt||!url||num(st.v)>=n||!n)){

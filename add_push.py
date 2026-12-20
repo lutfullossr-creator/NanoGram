@@ -260,6 +260,9 @@ class NGBridge(private val a: Activity) {
     }
 
     @JavascriptInterface
+    fun apkRunning(): Boolean = NGDl.apkRunning()
+
+    @JavascriptInterface
     fun installApk(url: String, name: String) {
         if (!url.startsWith("https://github.com/lutfullossr-creator/NanoGram/releases/")) return
         val m = a as MainActivity
