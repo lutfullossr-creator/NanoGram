@@ -5988,8 +5988,22 @@ async function e2eDecrypt(text,peerUid){
     if(!key) return _ngt('ngx_0');
     const iv  = Uint8Array.from(atob(data.iv),c=>c.charCodeAt(0));
     const ct  = Uint8Array.from(atob(data.ct),c=>c.charCodeAt(0));
-    const dec = await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ct);
-    return new TextDecoder().decode(dec);
+    try{
+      const dec = await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ct);
+      return new TextDecoder().decode(dec);
+    }catch(_e){
+      /* NG-FIX: suhbatdosh kaliti yangilangan bo'lishi mumkin — 30 soniyada bir marta yangi kalit bilan qayta urinish */
+      const _rt = (window._e2eRetryAt = window._e2eRetryAt || {});
+      if(Date.now() - (_rt[peerUid]||0) > 30000){
+        _rt[peerUid] = Date.now();
+        const k2 = await e2eGetSharedKey(peerUid, true);
+        if(k2 && k2 !== key){
+          const dec2 = await crypto.subtle.decrypt({name:'AES-GCM',iv},k2,ct);
+          return new TextDecoder().decode(dec2);
+        }
+      }
+      throw _e;
+    }
   }catch(ex){ return '[Ochib bolmadi]'; }
 }
 
@@ -10448,14 +10462,17 @@ function renderMsgContent(m){
     const ico=icons[ext]||'📎';
     const _code=window.ngIsCode&&ngIsCode(m.fileName), _own=!!(DB.currentUser&&m.from===DB.currentUser.id);
     const _col={HTML:'#f0652f',HTM:'#f0652f',JS:'#d9a400',MJS:'#d9a400',JSON:'#6e6e73',CSS:'#2f7ff0',MD:'#5a5a5f',TXT:'#8e8e93',PY:'#3572a5',CSV:'#1f9d55',XLS:'#1f9d55',XLSX:'#1f9d55',PDF:'#e5372b',ZIP:'#af52de',RAR:'#af52de',APK:'#30b358',DOC:'#2b6cd9',DOCX:'#2b6cd9',SVG:'#ff8a00'}[ext]||'#0a84ff';
-    const _nm=escHtml(String(m.fileName||'file').replace(/[\\'"]/g,'\u2019'));
-    return `<div class="msg-file-wrap ngf" onclick="downloadFile('${m.mediaData}','${_nm}')">
-      <span class="ngf-ic" style="background:${_col}">${escHtml(ext.slice(0,4))}</span>
-      <div class="msg-file-info">
-        <div class="msg-file-name">${escHtml(m.fileName||'Fayl')}</div>
-        <div class="msg-file-size">${escHtml(ext)}${m.fileSize?' · '+m.fileSize:''}</div>
-        <div class="ngf-act">${_code?`<span class="ngf-b p">▶ Ochish</span>${_own?'<span class="ngf-b" data-ng-ed="1">✎ Tahrir</span>':''}<span class="ngf-b ngf-dl" onclick="event.stopPropagation();downloadFile('${m.mediaData}','${_nm}')">⬇ Yuklash</span>`:`<span class="ngf-b p">⬇ Yuklab olish</span>`}</div>
+    const _nm=escHtml(m.fileName||'file'), _mid=escHtml(String(m.id));
+    (window._ngMM=window._ngMM||{})[m.id]={u:m.mediaData,n:m.fileName||'file'}; /* NG-FIX: katta ma'lumot atributga yozilmaydi (qotishning sababi) */
+    return `<div class="msg-file-wrap ngf" onclick="ngFileDl('${_mid}')">
+      <div class="ngf-top">
+        <span class="ngf-ic" style="background:${_col}">${escHtml(ext.slice(0,4))}</span>
+        <div class="msg-file-info">
+          <div class="msg-file-name">${escHtml(m.fileName||'Fayl')}</div>
+          <div class="msg-file-size">${escHtml(ext)}${m.fileSize?' · '+m.fileSize:''}</div>
+        </div>
       </div>
+      <div class="ngf-act${_code?'':' one'}">${_code?`<span class="ngf-b p">▶ ${window.ngL?ngL('Ochish','Open','Открыть'):'Ochish'}</span><span class="ngf-b ngf-dl" onclick="event.stopPropagation();ngFileDl('${_mid}')">⬇ ${window.ngL?ngL('Yuklab olish','Download','Скачать'):'Yuklab olish'}</span>`:`<span class="ngf-b p">⬇ ${window.ngL?ngL('Yuklab olish','Download','Скачать'):'Yuklab olish'}</span>`}</div>
     </div>`;
   }
   return fwdLabel + linkifyHtml(escHtml(m.text||'')) + (window._linkCard?window._linkCard(m):'');
@@ -12112,9 +12129,10 @@ async function uploadToStorage(dataUrlOrBlob, msgId, mediaType){
     const realType = mediaType === '_image_skip_compress' ? 'image' : mediaType;
     // SECURITY: MIME + hajm tekshiruvi
     const allowed = _CDN_ALLOWED[realType];
-    if(allowed && blob.type && !allowed.includes(blob.type) && !(realType==='file'&&window.ngIsCode&&ngIsCode(blob.name||''))){ return null; }
+    if(allowed && blob.type && realType!=='file' && !allowed.includes(blob.type)){ return null; }
     const maxSz = _CDN_MAX[realType]||10*1024*1024;
     if(blob.size > maxSz){ notif('Fayl hajmi limitdan oshdi','error',3000); return null; }
+    if(realType==='file') blob = new Blob([blob],{type:'application/octet-stream'}); /* NG-FIX: server turi bo'yicha rad etmasin */
     const ext = realType==='voice'?'webm':realType==='image'?'jpg':realType==='audio'?'mp3':realType==='video'?'mp4':'bin';
     formData.append('file', blob, msgId+'.'+ext);
     formData.append('upload_preset', CLOUDINARY_PRESET);
@@ -26800,13 +26818,21 @@ window.doTranslate=async function(mid,key,lang){
 .ngc-o .e{color:#ff453a}.ngc-o .w{color:#ffd60a}.ngc-o .i{color:#64d2ff}.ngc-o .r{color:#30d158}
 .ngc-i{display:flex;gap:6px;padding:6px 10px;border-top:1px solid #222;font:15px ui-monospace,monospace;color:#30d158;align-items:center;padding:8px 10px}
 .ngc-i input{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit}
-.msg-file-wrap.ngf{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(127,127,127,.14);min-width:250px;max-width:320px;cursor:pointer;transition:transform .12s}
-.msg-file-wrap.ngf:active{transform:scale(.97)}
-.ngf-ic{flex:none;position:relative;overflow:hidden;width:54px;height:62px;border-radius:11px;color:#fff;font:800 13px/62px -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.3px;box-shadow:inset 0 -14px 18px rgba(0,0,0,.14)}
-.ngf-ic::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 13px 13px 0;border-color:transparent rgba(255,255,255,.6) rgba(0,0,0,.2) transparent}
-.ngf .msg-file-name{font-size:15px}.ngf .msg-file-size{font-size:12px;margin-top:3px}
-.ngf-act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.ngf-b{font-size:14px;font-weight:700;padding:10px 18px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;background:rgba(127,127,127,.3);color:inherit;white-space:nowrap}.ngf-b:active{opacity:.7}
+.msg-file-wrap.ngf{display:block;padding:2px 0;border-radius:0;background:none;min-width:236px;max-width:290px;cursor:pointer}
+.msg-file-wrap.ngf:active{opacity:.85}
+.ngf-top{display:flex;align-items:center;gap:12px}
+.ngf-ic{flex:none;position:relative;overflow:hidden;width:44px;height:52px;border-radius:10px;color:#fff;font:800 11px/52px -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.3px;box-shadow:inset 0 -12px 16px rgba(0,0,0,.14)}
+.ngf-ic::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 12px 12px 0;border-color:transparent rgba(255,255,255,.6) rgba(0,0,0,.2) transparent}
+.ngf .msg-file-info{min-width:0;flex:1}
+.ngf .msg-file-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ngf .msg-file-size{font-size:12px;margin-top:2px;opacity:.75}
+.ngf-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ngf-act.one{grid-template-columns:1fr}
+.ngf-b{display:flex;align-items:center;justify-content:center;height:34px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;background:rgba(127,127,127,.25);color:inherit}
+.ngf-b:active{opacity:.7}
+.ngf-b.p{background:#0a84ff;color:#fff}
+.msg.mine .ngf-b{background:rgba(255,255,255,.22);color:#fff}
+.msg.mine .ngf-b.p{background:#fff;color:#0a84ff}
 .ngf-b.p{background:#0a84ff;color:#fff}
 .ngc-tb{border-collapse:collapse;font-size:12px}.ngc-tb td,.ngc-tb th{border:1px solid #38383a;padding:4px 8px;white-space:nowrap}.ngc-tb th{background:#2c2c2e}
 #ngc-lv{font-size:11px;font-weight:700;color:#30d158;animation:ngcB 1.2s infinite}@keyframes ngcB{50%{opacity:.3}}</style>
@@ -26817,6 +26843,7 @@ var KW=/^(?:function|return|var|let|const|if|else|for|while|do|switch|case|break
 function ext(n){return String(n||'').split('.').pop().toLowerCase()}
 function esc(x){return x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function $(i){return document.getElementById(i)}
+window.ngL=function(uz,en,ru){var l=typeof currentLang!=='undefined'?currentLang:'uz';return l==='en'?en:l==='ru'?ru:uz};
 window.ngIsCode=function(n){var e=ext(n);return TXT.test(e)||IMG.test(e)};
 function hl(s,e){
   var h=/^(py|sh|ya?ml|ini|rb)$/.test(e);
@@ -26865,7 +26892,7 @@ function check(quiet){
       var o=(t.match(new RegExp('<'+g+'[\\s>]','gi'))||[]).length,c=(t.match(new RegExp('</'+g+'\\s*>','gi'))||[]).length;
       if(o!==c)er.push(['<'+g+'> '+o+' ta ochilgan, '+c+' ta yopilgan',null,1]);
     });
-  }else if(e==='json'){try{JSON.parse(t)}catch(x){m=/position (\d+)/.exec(x.message);er.push([x.message,m?lineOf(t,+m[1]):null])}}
+  }else if(e==='json'){try{JSON.parse(t)}catch(x){m=/position (\d+)/.exec(x.message);var ln=m?lineOf(t,+m[1]):null;if(!ln&&t.length<3e5){var lo=0,hi=t.length;while(lo<hi){var md2=(lo+hi)>>1,bd=false;try{JSON.parse(t.slice(0,md2))}catch(y){var pm=/position (\d+)/.exec(y.message);bd=!(/end of JSON|Unexpected end|Unterminated|end of data/i.test(y.message)||(pm&&+pm[1]>=md2))}if(bd)hi=md2;else lo=md2+1}ln=lineOf(t,lo)}er.push([x.message,ln])}}
   var n=0;er.forEach(function(x){log(x[2]?'w':'e',(x[2]?'⚠ ':'✖ ')+x[0]+(x[1]?' ('+x[1]+'-qator)':''));if(x[1])mark(x[1]);if(!x[2])n++});
   S.st.textContent=er.length?(n?'✖ '+n:'⚠ '+er.length):'✔';S.st.style.color=n?'#ff453a':er.length?'#ffd60a':'#30d158';
   if(!er.length&&!quiet)log('r','✔ Xato topilmadi');
@@ -26932,7 +26959,7 @@ function build(){
   if(S.root)return;
   var r=document.createElement('div');r.id='ngc';
   r.innerHTML='<div class="ngc-h"><button id="ngc-b">✕</button><div class="ngc-n"><span id="ngc-nm"></span><span class="ngc-x" id="ngc-ex"></span></div><span id="ngc-lv" style="display:none">● LIVE</span><span id="ngc-st"></span><button id="ngc-sh">↗</button><button id="ngc-dl">⬇</button></div>'
-  +'<div class="ngc-t"><button id="ngc-tc" class="on">Kod</button><button id="ngc-to">Natija</button><button id="ngc-ed">✎ Tahrir</button><button id="ngc-rn" class="p">▶ Run</button><button id="ngc-rs" class="p" style="display:none">↑ Yuborish</button></div>'
+  +'<div class="ngc-t"><button id="ngc-tc" class="on">'+ngL('Kod','Code','Код')+'</button><button id="ngc-to">'+ngL('Natija','Result','Результат')+'</button><button id="ngc-ed">✎ '+ngL('Tahrir','Edit','Правка')+'</button><button id="ngc-rn" class="p">▶ Run</button><button id="ngc-rs" class="p" style="display:none">↑ '+ngL('Yuborish','Send','Отправить')+'</button></div>'
   +'<div class="ngc-m"><div class="ngc-sc" id="ngc-sc"><div class="ngc-g" id="ngc-g"></div><pre class="ngc-c" id="ngc-c"></pre></div><textarea class="ngc-ta" id="ngc-ta" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" style="display:none"></textarea><div class="ngc-md" id="ngc-md" style="display:none"></div><iframe id="ngc-f" sandbox="allow-scripts allow-modals allow-forms" style="display:none"></iframe></div>'
   +'<div class="ngc-term" id="ngc-term"><div class="ngc-o" id="ngc-o"></div><div class="ngc-i"><span>$</span><input id="ngc-in" placeholder="help · run · check · JS" autocapitalize="off" autocomplete="off" spellcheck="false"></div></div>';
   document.body.appendChild(r);
@@ -26946,7 +26973,7 @@ function build(){
   S.ed.onclick=function(){
     S.edit=!S.edit;
     if(S.edit){S.ta.value=S.txt;S.tab='code'}else{S.txt=S.ta.value;paint()}
-    S.ed.textContent=S.edit?'✔ Tayyor':'✎ Tahrir';S.ed.classList.toggle('on',S.edit);rsv();view();
+    S.ed.textContent=S.edit?'✔ '+ngL('Tayyor','Done','Готово'):'✎ '+ngL('Tahrir','Edit','Правка');S.ed.classList.toggle('on',S.edit);rsv();view();
   };
   var tm;S.ta.oninput=function(){
     S.txt=S.ta.value;rsv();clearTimeout(tm);
@@ -26962,7 +26989,7 @@ function build(){
 }
 async function open(url,name,mine,mid,key){
   build();liveOff();S.mine=mine;S.mid=mid;S.key=key;S.orig=null;S.rs.style.display='none';S.name=name;S.ext=ext(name);S.url=url;S.edit=0;S.ran=0;S.img=IMG.test(S.ext);S.out.textContent='';S.st.textContent='';
-  S.ed.textContent='✎ Tahrir';S.ed.classList.remove('on');
+  S.ed.textContent='✎ '+ngL('Tahrir','Edit','Правка');S.ed.classList.remove('on');
   $('ngc-nm').textContent=name;$('ngc-ex').textContent=S.ext.toUpperCase();
   if(S.img){S.mdv=1;S.md.innerHTML='<img style="max-width:100%;border-radius:10px">';S.md.firstChild.src=url;S.tab='out';
     S.tc.style.display=S.to.style.display=S.ed.style.display=S.rn.style.display='none';$('ngc-term').style.display='none'}
@@ -26979,10 +27006,55 @@ async function open(url,name,mine,mid,key){
 }
 document.addEventListener('click',function(e){
   var w=e.target.closest&&e.target.closest('.msg-file-wrap');if(!w||e.target.closest('.ngf-dl'))return;
-  var m=/downloadFile\('([^']*)','([^']*)'\)/.exec(w.getAttribute('onclick')||'');
-  if(!m||!window.ngIsCode(m[2]))return;
-  var b=w.closest('.msg,[data-mine]');e.stopPropagation();e.preventDefault();var ed=!!e.target.closest('[data-ng-ed]');open(m[1],m[2],b?(b.classList.contains('mine')||b.dataset.mine==='true'):true,b&&b.dataset.mid,b&&b.dataset.key).then(function(){if(ed&&S.mine&&!S.img&&!S.edit)S.ed.onclick()});
+  var m=/ngFileDl\('([^']*)'\)/.exec(w.getAttribute('onclick')||''),en=m&&window._ngMM&&_ngMM[m[1]];
+  if(!en||!window.ngIsCode(en.n))return;
+  var b=w.closest('.msg,[data-mine]');e.stopPropagation();e.preventDefault();var ed=!!e.target.closest('[data-ng-ed]');open(en.u,en.n,b?(b.classList.contains('mine')||b.dataset.mine==='true'):true,b&&b.dataset.mid,b&&b.dataset.key).then(function(){if(ed&&S.mine&&!S.img&&!S.edit)S.ed.onclick()});
 },true);
+/* ---- Fayl navbati: avval telefonda saqlanadi, keyin yuboriladi; yuborilmasa qayta uriniladi ---- */
+window.ngFileDl=function(id){var e=window._ngMM&&_ngMM[id];if(e)downloadFile(e.u,e.n)};
+var H=window.handleMediaFile,F1=window.fbSendMsg,F2=window.fbSendGroupMsg,U=window.ngUpStart,CUR=null,LIVE={};
+function odb(){return new Promise(function(res,rej){if(!window.indexedDB)return rej();var r=indexedDB.open('ng_fout',1);r.onupgradeneeded=function(){r.result.createObjectStore('f',{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function op(mode,fn){return odb().then(function(d){return new Promise(function(res){var t=d.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=function(){res(q&&q.result)};t.onerror=t.onabort=function(){res(null)}})}).catch(function(){return null})}
+function put(r){var c={};for(var k in r)if(k!=='busy'&&k!=='started'&&k!=='cancelled')c[k]=r[k];return op('readwrite',function(s){s.put(c)})}
+function del(id){delete LIVE[id];return op('readwrite',function(s){s.delete(id)})}
+function sent(m){if(!m||m.mediaType!=='file'||!m.fileName)return;for(var id in LIVE){if(LIVE[id].name===m.fileName){del(id);return}}}
+if(F1)window.fbSendMsg=function(k,m){sent(m);return F1.apply(this,arguments)};
+if(F2)window.fbSendGroupMsg=function(k,m){sent(m);return F2.apply(this,arguments)};
+if(U)window.ngUpStart=function(){var r=U.apply(this,arguments),c=CUR;if(c&&r){c.started=1;var oh=r.abortHook;r.abortHook=function(fn){oh.call(r,function(){c.cancelled=1;fn()})}}return r};
+function run1(r){
+  r.busy=1;r.started=0;r.cancelled=0;
+  if(navigator.onLine===false){r.busy=0;return}
+  var o=[currentChatUserId,currentGroupId,pendingAttachType],i=document.createElement('input'),p;
+  try{i.type='file';var dt=new DataTransfer();dt.items.add(r.file);i.files=dt.files}catch(e){r.busy=0;return}
+  currentChatUserId=r.to;currentGroupId=r.gid;pendingAttachType='file';CUR=r;
+  try{p=H.call(window,i)}catch(e){p=Promise.reject(e)}
+  currentChatUserId=o[0];currentGroupId=o[1];pendingAttachType=o[2];
+  Promise.resolve(p).catch(function(){}).then(function(){
+    CUR=null;
+    if(!LIVE[r.id]){return}
+    if(r.cancelled||!r.started){del(r.id);return}
+    r.tries=(r.tries||0)+1;put(r);
+    if(r.tries<5){setTimeout(function(){if(LIVE[r.id])run1(r)},[4,12,30,60][r.tries-1]*1000);if(window.notif)notif('Fayl yuborilmadi, qayta uriniladi...','error',3000)}
+    else{r.busy=0;if(window.notif)notif('Fayl yuborilmadi: '+r.name+'. Ilovani ochganda yana uriniladi','error',6000)}
+  });
+}
+window.handleMediaFile=function(inp){
+  var f=inp&&inp.files&&inp.files[0];
+  if(!H||typeof pendingAttachType==='undefined'||pendingAttachType!=='file'||!f||!(currentChatUserId||currentGroupId))return H&&H.apply(this,arguments);
+  var r={id:'fo'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),to:currentChatUserId,gid:currentGroupId,name:f.name,size:f.size,type:f.type,ts:Date.now(),tries:0,file:f};
+  LIVE[r.id]=r;
+  return put(r).then(function(){inp.value='';run1(r)});
+};
+function resume(){
+  if(typeof DB==='undefined'||!DB.currentUser)return;
+  op('readonly',function(s){return s.getAll()}).then(function(a){(a||[]).forEach(function(r){
+    if(LIVE[r.id]&&LIVE[r.id].busy)return;
+    if((r.tries||0)>=12||Date.now()-r.ts>7*864e5){del(r.id);return}
+    LIVE[r.id]=r;run1(r);
+  })});
+}
+[5000,15000,40000].forEach(function(t){setTimeout(resume,t)});window.addEventListener('online',resume);
+window.NGC_resume=resume;
 window.NGC={hl:hl,md:md,ext:ext};
 }catch(err){console.error('NG-CODE-1',err)}})();
 </script>
@@ -26991,7 +27063,6 @@ window.NGC={hl:hl,md:md,ext:ext};
 /* NG-B8: fayl avval telefon xotirasiga (IndexedDB) saqlanadi, chatda darrov ko'rinadi, keyin yuboriladi; internet bo'lganda o'zi davom etadi */
 (function(){
   window.ngSlow=function(){ try{ var c=navigator.connection; return !!(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||''))); }catch(e){ return false; } };
-  window.ngFileDl=function(el){ try{ downloadFile(el.getAttribute('data-u'),el.getAttribute('data-n')); }catch(e){} };
   var DBN='ng_outbox', ST='o', active={};
   function idb(){
     return new Promise(function(res,rej){
@@ -27058,13 +27129,6 @@ window.NGC={hl:hl,md:md,ext:ext};
 </script>
 
 <style id="ng-b9-css">
-/* fayl kartochkasi: ixcham tugmalar */
-.msg-file-wrap.ngf{min-width:0;max-width:300px;gap:10px;padding:9px 10px;border-radius:14px}
-.ngf-ic{width:42px;height:48px;border-radius:9px;font:800 11px/48px -apple-system,system-ui,sans-serif}
-.ngf-ic::after{border-width:0 10px 10px 0}
-.ngf .msg-file-name{font-size:14px}.ngf .msg-file-size{font-size:11px;margin-top:2px}
-.ngf-act{gap:6px;margin-top:6px}
-.ngf-b{font-size:12px;font-weight:600;padding:4px 10px;min-height:26px;border-radius:8px}
 /* chatga tez-tez bosilganda animatsiya aralashmasin */
 #chat-window{will-change:transform}
 </style>

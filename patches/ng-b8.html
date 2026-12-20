@@ -2,7 +2,6 @@
 /* NG-B8: fayl avval telefon xotirasiga (IndexedDB) saqlanadi, chatda darrov ko'rinadi, keyin yuboriladi; internet bo'lganda o'zi davom etadi */
 (function(){
   window.ngSlow=function(){ try{ var c=navigator.connection; return !!(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||''))); }catch(e){ return false; } };
-  window.ngFileDl=function(el){ try{ downloadFile(el.getAttribute('data-u'),el.getAttribute('data-n')); }catch(e){} };
   var DBN='ng_outbox', ST='o', active={};
   function idb(){
     return new Promise(function(res,rej){
