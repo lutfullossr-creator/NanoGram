@@ -243,14 +243,16 @@ object NGDl {
     private fun channel(c: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(CH) == null) {
-            val ch = NotificationChannel(CH, "Yuklash va yuborish", NotificationManager.IMPORTANCE_LOW)
+        run {
+            val ch = NotificationChannel(CH, NGL.t(c, "ch_dl"), NotificationManager.IMPORTANCE_LOW)
             ch.setShowBadge(false)
             nm.createNotificationChannel(ch)
         }
     }
 
     private fun logo(c: Context): Bitmap? {
+        val ic = NGL.icon(c)
+        if (ic != null) return ic
         if (logoBmp == null) {
             try { logoBmp = BitmapFactory.decodeResource(c.resources, c.applicationInfo.icon) } catch (e: Throwable) {}
         }
@@ -376,13 +378,13 @@ object NGDl {
 
     private fun finish(c: Context, id: String, fname: String, uri: Uri, mime: String, emit: (JSONObject) -> Unit) {
         val pi = PendingIntent.getActivity(c, nid(id), openIntent(uri, mime), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        post(c, id, fname, "Yuklab olindi \u00B7 ochish uchun bosing", 100, "done", pi, 0L)
+        post(c, id, fname, NGL.t(c, "dl_done"), 100, "done", pi, 0L)
         emit(JSONObject().put("id", id).put("s", "done").put("name", fname).put("uri", uri.toString()).put("mime", mime))
     }
 
     private fun fail(c: Context, id: String, name: String, e: Throwable, emit: (JSONObject) -> Unit) {
         val msg = (e.message ?: "xato").take(60)
-        post(c, id, name, "Yuklab bo'lmadi: " + msg, 0, "fail", null, 20000L)
+        post(c, id, name, NGL.t(c, "fail") + msg, 0, "fail", null, 20000L)
         emit(JSONObject().put("id", id).put("s", "error").put("err", msg))
     }
 
@@ -409,7 +411,7 @@ object NGDl {
             val pc0 = if (total > 0L) (have0 * 100L / total).toInt() else -1
             if (!isOnline(c)) {
                 if (System.currentTimeMillis() - lastOk > 12L * 3600000L) throw Exception("internet yo'q")
-                post(c, id, title, "Internet kutilmoqda\u2026 qaytgach davom etadi", pc0, "run", null, 0L)
+                post(c, id, title, NGL.t(c, "wait_net"), pc0, "run", null, 0L)
                 emit(JSONObject().put("id", id).put("s", "wait").put("p", pc0))
                 Thread.sleep(2000)
                 continue
@@ -467,7 +469,7 @@ object NGDl {
                                 lastT = now
                                 lastPct = pct
                                 emit(JSONObject().put("id", id).put("s", "p").put("p", pct).put("got", got).put("total", total))
-                                val txt = if (pct >= 0) "Yuklab olinmoqda\u2026 " + pct + "%" else "Yuklab olinmoqda\u2026 " + fmt(got)
+                                val txt = if (pct >= 0) (NGL.t(c, "dl_run") + " ") + pct + "%" else (NGL.t(c, "dl_run") + " ") + fmt(got)
                                 post(c, id, title, txt, pct, "run", null, 0L)
                             }
                         }
@@ -481,7 +483,7 @@ object NGDl {
                 attempt++
                 if (System.currentTimeMillis() - lastOk > 12L * 3600000L) throw e
                 val pc = if (total > 0L && part.exists()) (part.length() * 100L / total).toInt() else -1
-                post(c, id, title, "Internet uzildi \u2014 davom ettirilmoqda\u2026", pc, "run", null, 0L)
+                post(c, id, title, NGL.t(c, "net_lost"), pc, "run", null, 0L)
                 emit(JSONObject().put("id", id).put("s", "wait").put("p", pc))
                 Thread.sleep(minOf(1500L * attempt, 8000L))
             } finally {
@@ -502,13 +504,13 @@ object NGDl {
         Thread {
             val name = cleanName(name0)
             emit(JSONObject().put("id", id).put("s", "start").put("name", name))
-            post(c, id, name, "Yuklab olinmoqda\u2026", -1, "run", null, 0L)
+            post(c, id, name, NGL.t(c, "dl_run"), -1, "run", null, 0L)
             val part = partFile(c, url)
             try {
                 val ct = pull(c, id, url, ua, part, name, emit)
                 val mime = pickMime(mime0, ct, name)
                 val fname = fixExt(name, mime)
-                post(c, id, fname, "Saqlanmoqda\u2026", 100, "run", null, 0L)
+                post(c, id, fname, NGL.t(c, "saving"), 100, "run", null, 0L)
                 val uri = save(c, fname, mime) { out -> part.inputStream().use { it.copyTo(out) } }
                 part.delete()
                 finish(c, id, fname, uri, mime, emit)
@@ -545,8 +547,8 @@ object NGDl {
         NGDlService.hold(c)
         js("start")
         Thread {
-            val title = "NanoGram yangilanishi"
-            post(c, id, title, "Yuklab olinmoqda\u2026", -1, "run", null, 0L)
+            val title = NGL.t(c, "upd_title")
+            post(c, id, title, NGL.t(c, "dl_run"), -1, "run", null, 0L)
             val part = File(c.cacheDir, "update.apk.part")
             val dest = File(c.cacheDir, "update.apk")
             try {
@@ -560,7 +562,7 @@ object NGDl {
                 i.setDataAndType(Uri.parse("content://com.lutfullo.nanogram.apk/update.apk"), "application/vnd.android.package-archive")
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 val pi = PendingIntent.getActivity(c, nid(id), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                post(c, id, title, "Yuklandi \u00B7 o'rnatish uchun bosing", 100, "done", pi, 0L)
+                post(c, id, title, NGL.t(c, "inst_done"), 100, "done", pi, 0L)
                 js("install")
                 try { c.startActivity(i) } catch (e: Throwable) {}
             } catch (e: InterruptedException) {
@@ -568,7 +570,7 @@ object NGDl {
                 clearNotif(c, id)
             } catch (e: Throwable) {
                 val msg = (e.message ?: "xato").replace("'", "").take(60)
-                post(c, id, title, "Yuklab bo'lmadi: " + msg, 0, "fail", null, 20000L)
+                post(c, id, title, NGL.t(c, "fail") + msg, 0, "fail", null, 20000L)
                 js("error:" + msg)
             } finally {
                 cancelled.remove(id)
@@ -582,7 +584,7 @@ object NGDl {
         Thread {
             val name = cleanName(name0)
             emit(JSONObject().put("id", id).put("s", "start").put("name", name))
-            post(c, id, name, "Saqlanmoqda\u2026", -1, "run", null, 0L)
+            post(c, id, name, NGL.t(c, "saving"), -1, "run", null, 0L)
             try {
                 val comma = dataUrl.indexOf(',')
                 if (!dataUrl.startsWith("data:") || comma < 0) throw Exception("fayl noto'g'ri")
@@ -618,9 +620,9 @@ object NGDl {
             if (upActive.putIfAbsent(id, true) == null) NGDlService.hold(c)
         } else if (upActive.remove(id) != null) NGDlService.release(c)
         when (state) {
-            "run" -> post(c, id, title, text, pct, "run", null, 0L)
-            "done" -> post(c, id, title, text, 100, "done", null, 4000L)
-            else -> post(c, id, title, text, 0, "fail", null, 8000L)
+            "run" -> post(c, id, title, NGL.x(c, text), pct, "run", null, 0L)
+            "done" -> post(c, id, title, NGL.x(c, text), 100, "done", null, 4000L)
+            else -> post(c, id, title, NGL.x(c, text), 0, "fail", null, 8000L)
         }
     }
 }
@@ -684,13 +686,13 @@ class NGDlService : Service() {
             if (Build.VERSION.SDK_INT >= 26) {
                 val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (nm.getNotificationChannel("ng_svc") == null) {
-                    val ch = NotificationChannel("ng_svc", "Fon jarayoni", NotificationManager.IMPORTANCE_MIN)
+                    val ch = NotificationChannel("ng_svc", NGL.t(this, "ch_svc"), NotificationManager.IMPORTANCE_MIN)
                     ch.setShowBadge(false)
                     nm.createNotificationChannel(ch)
                 }
             }
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "ng_svc") else Notification.Builder(this)
-            val nt = b.setSmallIcon(R.drawable.ic_ngdl).setContentTitle("NanoGram").setContentText("Fayllar yuklanmoqda\u2026").setOngoing(true).build()
+            val nt = b.setSmallIcon(R.drawable.ic_ngdl).setContentTitle("NanoGram").setContentText(NGL.t(this, "files_run")).setOngoing(true).build()
             if (Build.VERSION.SDK_INT >= 29) startForeground(99991, nt, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(99991, nt)
         } catch (e: Throwable) {
             stopSelf()
@@ -753,8 +755,8 @@ object NGUpdate {
 
     private fun show(c: Context, tag: String, url: String) {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
-            val ch = NotificationChannel(CH, "Yangilanishlar", NotificationManager.IMPORTANCE_HIGH)
+        if (Build.VERSION.SDK_INT >= 26) {
+            val ch = NotificationChannel(CH, NGL.t(c, "ch_upd"), NotificationManager.IMPORTANCE_HIGH)
             nm.createNotificationChannel(ch)
         }
         val i = Intent(c, MainActivity::class.java)
@@ -763,8 +765,9 @@ object NGUpdate {
         val pi = PendingIntent.getActivity(c, 7002, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CH) else Notification.Builder(c)
         b.setSmallIcon(R.drawable.ic_ngdl)
-            .setContentTitle("NanoGram yangilandi \u2014 " + tag)
-            .setContentText("Yangi versiya tayyor. Yangilash uchun bosing.")
+            .setContentTitle(NGL.t(c, "upd_new") + tag)
+            .setLargeIcon(NGL.icon(c))
+            .setContentText(NGL.t(c, "upd_text"))
             .setContentIntent(pi)
             .setAutoCancel(true)
         try { nm.notify(7002, b.build()) } catch (e: Throwable) {}
@@ -792,6 +795,74 @@ class NGUpdateJob : android.app.job.JobService() {
         return true
     }
     override fun onStopJob(p: JobParameters?): Boolean = false
+}
+
+object NGL {
+    private val T = hashMapOf(
+        "dl_run" to arrayOf(NGL.t(c, "dl_run"), "Downloading\u2026", "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0430\u2026"),
+        "dl_done" to arrayOf(NGL.t(c, "dl_done"), "Downloaded \u00B7 tap to open", "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u00B7 \u043d\u0430\u0436\u043c\u0438\u0442\u0435, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043a\u0440\u044b\u0442\u044c"),
+        "inst_done" to arrayOf(NGL.t(c, "inst_done"), "Downloaded \u00B7 tap to install", "\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043d\u043e \u00B7 \u043d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438"),
+        "fail" to arrayOf("Yuklab bo'lmadi: ", "Download failed: ", "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c: "),
+        "wait_net" to arrayOf(NGL.t(c, "wait_net"), "Waiting for internet\u2026 will resume", "\u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430\u2026 \u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0430 \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u0441\u044f"),
+        "net_lost" to arrayOf(NGL.t(c, "net_lost"), "Connection lost \u2014 resuming\u2026", "\u0421\u043e\u0435\u0434\u0438\u043d\u0435\u043d\u0438\u0435 \u043f\u043e\u0442\u0435\u0440\u044f\u043d\u043e \u2014 \u0432\u043e\u0437\u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435\u2026"),
+        "saving" to arrayOf(NGL.t(c, "saving"), "Saving\u2026", "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u0435\u2026"),
+        "upd_title" to arrayOf("NanoGram yangilanishi", "NanoGram update", "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0435 NanoGram"),
+        "upd_new" to arrayOf("NanoGram yangilandi \u2014 ", "NanoGram updated \u2014 ", "NanoGram \u043e\u0431\u043d\u043e\u0432\u043b\u0451\u043d \u2014 "),
+        "upd_text" to arrayOf("Yangi versiya tayyor. Yangilash uchun bosing.", "A new version is ready. Tap to update.", "\u041d\u043e\u0432\u0430\u044f \u0432\u0435\u0440\u0441\u0438\u044f \u0433\u043e\u0442\u043e\u0432\u0430. \u041d\u0430\u0436\u043c\u0438\u0442\u0435 \u0434\u043b\u044f \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f."),
+        "files_run" to arrayOf("Fayllar yuklanmoqda\u2026", "Transferring files\u2026", "\u041f\u0435\u0440\u0435\u0434\u0430\u0447\u0430 \u0444\u0430\u0439\u043b\u043e\u0432\u2026"),
+        "ch_dl" to arrayOf("Yuklash va yuborish", "Downloads & uploads", "\u0417\u0430\u0433\u0440\u0443\u0437\u043a\u0438 \u0438 \u043e\u0442\u043f\u0440\u0430\u0432\u043a\u0430"),
+        "ch_upd" to arrayOf("Yangilanishlar", "Updates", "\u041e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u044f"),
+        "ch_svc" to arrayOf("Fon jarayoni", "Background task", "\u0424\u043e\u043d\u043e\u0432\u0430\u044f \u0437\u0430\u0434\u0430\u0447\u0430"),
+        "ch_msg" to arrayOf("Xabarlar", "Messages", "\u0421\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u044f"),
+        "ch_act" to arrayOf("Faollik (obuna, layk, javob)", "Activity (follows, likes, replies)", "\u0410\u043a\u0442\u0438\u0432\u043d\u043e\u0441\u0442\u044c (\u043f\u043e\u0434\u043f\u0438\u0441\u043a\u0438, \u043b\u0430\u0439\u043a\u0438, \u043e\u0442\u0432\u0435\u0442\u044b)"),
+        "ch_call" to arrayOf("Qo'ng'iroqlar", "Calls", "\u0417\u0432\u043e\u043d\u043a\u0438"),
+        "reply_hint" to arrayOf("Javob yozing\u2026", "Type a reply\u2026", "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043e\u0442\u0432\u0435\u0442\u2026"),
+        "reply" to arrayOf("Javob berish", "Reply", "\u041e\u0442\u0432\u0435\u0442\u0438\u0442\u044c"),
+        "you" to arrayOf("Siz", "You", "\u0412\u044b"),
+        "answer" to arrayOf("Javob berish", "Answer", "\u041f\u0440\u0438\u043d\u044f\u0442\u044c"),
+        "decline" to arrayOf("Rad etish", "Decline", "\u041e\u0442\u043a\u043b\u043e\u043d\u0438\u0442\u044c"),
+        "new_msg" to arrayOf("Yangi xabar", "New message", "\u041d\u043e\u0432\u043e\u0435 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u0435"),
+        "sending" to arrayOf("Yuborilmoqda", "Sending", "\u041e\u0442\u043f\u0440\u0430\u0432\u043a\u0430"),
+        "sent" to arrayOf("Yuborildi", "Sent", "\u041e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e"),
+        "notsent" to arrayOf("Yuborilmadi", "Not sent", "\u041d\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u043e")
+    )
+
+    fun lang(c: Context): Int {
+        var l = ""
+        try { l = c.getSharedPreferences("ng", 0).getString("lang", "") ?: "" } catch (e: Throwable) {}
+        if (l.isEmpty()) l = try { java.util.Locale.getDefault().language } catch (e: Throwable) { "uz" }
+        return when (l) { "en" -> 1; "ru" -> 2; else -> 0 }
+    }
+
+    fun t(c: Context, k: String): String = T[k]?.get(lang(c)) ?: k
+
+    // JS yuborgan o'zbekcha holat matnini ilova tiliga o'giradi
+    fun x(c: Context, s: String): String {
+        if (lang(c) == 0) return s
+        val m = arrayOf("Yuborilmoqda" to "sending", "Yuborildi" to "sent", "Yuborilmadi" to "notsent")
+        for (p in m) if (s.startsWith(p.first)) return t(c, p.second) + s.substring(p.first.length)
+        return s
+    }
+
+    // Tanlangan ilova ikonkasi (launcher alias): bildirishnoma logosi ilova logosi bilan bir xil
+    fun icon(c: Context): android.graphics.Bitmap? {
+        try {
+            val pm = c.packageManager
+            val pk = c.packageName
+            var cur = 0
+            var i = 0
+            while (i < 40) {
+                if (c.resources.getIdentifier("ic_alias" + i, "mipmap", pk) == 0) break
+                val st = pm.getComponentEnabledSetting(android.content.ComponentName(pk, "com.lutfullo.nanogram.Icon" + i))
+                if (st == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) { cur = i; break }
+                i++
+            }
+            val id = c.resources.getIdentifier("ic_alias" + cur, "mipmap", pk)
+            val rid = if (id != 0) id else c.applicationInfo.icon
+            val bm = android.graphics.BitmapFactory.decodeResource(c.resources, rid) ?: return null
+            return android.graphics.Bitmap.createScaledBitmap(bm, 128, 128, true)
+        } catch (e: Throwable) { return null }
+    }
 }
 """
 

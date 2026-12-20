@@ -1,0 +1,8 @@
+<script id="ng-b13">
+/* NG-B13: ilova tilini native bildirishnomalarga uzatadi (uz/ru/en) */
+(function(){
+  function send(){ try{ var l=(typeof currentLang!=='undefined'&&currentLang)||localStorage.getItem('nanogramLang')||'uz'; if(window.NGNative&&NGNative.setLang) NGNative.setLang(l); }catch(e){} }
+  send(); setTimeout(send,1500); setTimeout(send,6000);
+  window.addEventListener('focus',send);
+})();
+</script>

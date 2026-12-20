@@ -111,22 +111,22 @@ object NGPush {
             .setOnlyAlertOnce(quiet)
             .setCategory(if (type == "notif") Notification.CATEGORY_SOCIAL else Notification.CATEGORY_MESSAGE)
         val av = avatars[ck]
-        if (av != null) b.setLargeIcon(av)
+        if (av != null) b.setLargeIcon(av) else NGL.icon(c)?.let { b.setLargeIcon(it) }
         val list = history[ck] ?: mutableListOf()
         val last = list.lastOrNull()
         b.setContentTitle(name)
         if (last != null) { b.setContentText(last.t); b.setWhen(last.ts) }
         if (type == "msg" || type == "gmsg") {
-            val st = Notification.MessagingStyle("Siz")
+            val st = Notification.MessagingStyle(NGL.t(c, "you"))
             if (group) st.setConversationTitle(name)
             for (x in list) st.addMessage(x.t, x.ts, x.who as CharSequence?)
             b.setStyle(st).setGroup("ng_msgs")
-            val ri = android.app.RemoteInput.Builder("ng_reply").setLabel("Javob yozing\u2026").build()
+            val ri = android.app.RemoteInput.Builder("ng_reply").setLabel(NGL.t(c, "reply_hint")).build()
             val ri2 = Intent(c, NGReplyReceiver::class.java)
             ri2.putExtra("ck", ck)
             val fl = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             val rpi = PendingIntent.getBroadcast(c, ck.hashCode() + 7, ri2, fl)
-            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_stat), "Javob berish", rpi)
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_stat), NGL.t(c, "reply"), rpi)
                 .addRemoteInput(ri).setAllowGeneratedReplies(true).build())
         } else {
             b.setStyle(Notification.BigTextStyle().bigText(last?.t ?: ""))
@@ -202,10 +202,10 @@ object NGPush {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel("messages", "Xabarlar", NotificationManager.IMPORTANCE_HIGH))
+            NotificationChannel("messages", NGL.t(c, "ch_msg"), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(
-            NotificationChannel("activity", "Faollik (obuna, layk, javob)", NotificationManager.IMPORTANCE_DEFAULT))
-        val calls = NotificationChannel("calls", "Qo'ng'iroqlar", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel("activity", NGL.t(c, "ch_act"), NotificationManager.IMPORTANCE_DEFAULT))
+        val calls = NotificationChannel("calls", NGL.t(c, "ch_call"), NotificationManager.IMPORTANCE_HIGH)
         calls.enableVibration(true)
         calls.vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
         calls.setSound(
@@ -258,6 +258,9 @@ class NGBridge(private val a: Activity) {
             }
         }
     }
+
+    @JavascriptInterface
+    fun setLang(l: String) { try { a.getSharedPreferences("ng", 0).edit().putString("lang", l.take(5)).apply() } catch (e: Throwable) {} }
 
     @JavascriptInterface
     fun apkRunning(): Boolean = NGDl.apkRunning()
@@ -358,7 +361,7 @@ class NGService : FirebaseMessagingService() {
         val chatKey = d["chatKey"] ?: (type + (d["ts"] ?: "0"))
         val from = d["frm"] ?: ""
         val name = d["name"] ?: "NanoGram"
-        val body = d["body"] ?: "Yangi xabar"
+        val body = d["body"] ?: NGL.t(this, "new_msg")
         val chan = when (type) { "call" -> "calls"; "notif" -> "activity"; else -> "messages" }
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -380,6 +383,7 @@ class NGService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .setCategory(
                 when (type) { "call" -> Notification.CATEGORY_CALL; "notif" -> Notification.CATEGORY_SOCIAL; else -> Notification.CATEGORY_MESSAGE })
+        NGL.icon(this)?.let { b.setLargeIcon(it) }
 
         if (type == "call") {
             val cid = (d["callId"] ?: "").replace("'", "")
@@ -392,8 +396,8 @@ class NGService : FirebaseMessagingService() {
             }
             val opn = mk("open", 3)
             b.setContentIntent(opn)
-            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), "Javob berish", mk("answer", 1)).build())
-            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), "Rad etish", mk("decline", 2)).build())
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), NGL.t(this, "answer"), mk("answer", 1)).build())
+            b.addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat), NGL.t(this, "decline"), mk("decline", 2)).build())
             b.setOngoing(true)
             b.setAutoCancel(false)
             b.setTimeoutAfter(45000)
