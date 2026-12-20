@@ -556,6 +556,16 @@ object NGDl {
                     if (o.optString("s") == "p" && o.optInt("p", -1) >= 0) { apkP = o.optInt("p"); js("p:" + o.optInt("p")) }
                 }
                 if (part.length() < 100000L) throw Exception("fayl kichik")
+                // APK to'liq yuklanganini tekshiramiz (uzilgan/buzilgan fayl "paket yaroqsiz" xatosini beradi)
+                val okZip = try {
+                    java.util.zip.ZipFile(part).use { z ->
+                        val en = z.entries()
+                        var n = 0
+                        while (en.hasMoreElements()) { en.nextElement(); n++ }
+                        n > 10
+                    }
+                } catch (t: Throwable) { false }
+                if (!okZip) { part.delete(); throw Exception("fayl to'liq yuklanmadi, qayta urinib ko'ring") }
                 dest.delete()
                 part.renameTo(dest)
                 val i = Intent(Intent.ACTION_VIEW)
