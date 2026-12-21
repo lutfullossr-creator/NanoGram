@@ -26841,7 +26841,7 @@ window.doTranslate=async function(mid,key,lang){
 #ngc-lv{font-size:11px;font-weight:700;color:#30d158;animation:ngcB 1.2s infinite}@keyframes ngcB{50%{opacity:.3}}</style>
 <script id="ngc-js">/* NG-CODE-1: fayl ko'ruvchi + terminal (sandbox'da ishlaydi) */
 (function(){try{
-var S={},TXT=/^(html?|css|m?js|jsx|tsx?|json|txt|md|markdown|csv|xml|ya?ml|py|sh|log|ini|cfg|java|c|cpp|h|kt|php|rb|go|rs|sql|svg)$/,IMG=/^(png|jpe?g|gif|webp|bmp|ico)$/;
+var S={},TXC={},TXT=/^(html?|css|m?js|jsx|tsx?|json|txt|md|markdown|csv|xml|ya?ml|py|sh|log|ini|cfg|java|c|cpp|h|kt|php|rb|go|rs|sql|svg)$/,IMG=/^(png|jpe?g|gif|webp|bmp|ico)$/;
 var KW=/^(?:function|return|var|let|const|if|else|for|while|do|switch|case|break|continue|new|class|extends|import|export|from|default|try|catch|finally|throw|async|await|typeof|instanceof|in|of|this|null|undefined|true|false|def|lambda|pass|None|True|False|elif|with|as|self)$/;
 function ext(n){return String(n||'').split('.').pop().toLowerCase()}
 function esc(x){return x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
@@ -26968,7 +26968,7 @@ function build(){
   document.body.appendChild(r);
   S.root=r;['sc','g','c','ta','md','f','o','st','tc','to','ed','rn','rs'].forEach(function(k){S[k]=$('ngc-'+k)});S.out=S.o;
   S.tc.onclick=function(){tab('code')};S.to.onclick=function(){tab('out')};S.rn.onclick=function(){/*NG-B10*/if(/^(html?|svg)$/.test(S.ext)){S.tab='out';view();S.st.textContent='⏳'}requestAnimationFrame(function(){setTimeout(function(){run();if(S.st.textContent==='⏳')S.st.textContent=''},0)})};
-  $('ngc-b').onclick=function(){liveOff();r.classList.remove('on');S.f.srcdoc='';S.ran=0};
+  $('ngc-b').onclick=function(){S.tk=(S.tk||0)+1;liveOff();r.classList.remove('on');S.f.srcdoc='';S.ran=0};
   function rsv(){S.rs.style.display=S.mine&&!S.img&&S.txt!==S.orig?'':'none'}S.rsv=rsv;
   $('ngc-sh').onclick=function(){if(S.mid&&window.forwardMsg){$('ngc-b').onclick();forwardMsg(S.mid,S.key)}else if(navigator.share){navigator.share({files:[new File([S.txt||''],S.name)]}).catch(function(){})}else $('ngc-dl').click()};
   S.rs.onclick=function(){var i=$('media-file-input');if(!i||typeof handleMediaFile!=='function')return;var dt=new DataTransfer();dt.items.add(new File([S.txt],S.name,{type:'text/plain'}));i.files=dt.files;pendingAttachType='file';$('ngc-b').onclick();handleMediaFile(i)};
@@ -26991,13 +26991,15 @@ function build(){
   });
 }
 async function open(url,name,mine,mid,key){
-  build();liveOff();S.mine=mine;S.mid=mid;S.key=key;S.orig=null;S.rs.style.display='none';S.name=name;S.ext=ext(name);S.url=url;S.edit=0;S.ran=0;S.img=IMG.test(S.ext);S.out.textContent='';S.st.textContent='';
+  build();liveOff();var tk=S.tk=(S.tk||0)+1;S.mine=mine;S.mid=mid;S.key=key;S.orig=null;S.rs.style.display='none';S.name=name;S.ext=ext(name);S.url=url;S.edit=0;S.ran=0;S.img=IMG.test(S.ext);S.out.textContent='';S.st.textContent='';
   S.ed.textContent='✎ '+ngL('Tahrir','Edit','Правка');S.ed.classList.remove('on');
   $('ngc-nm').textContent=name;$('ngc-ex').textContent=S.ext.toUpperCase();
   if(S.img){S.mdv=1;S.md.innerHTML='<img style="max-width:100%;border-radius:10px">';S.md.firstChild.src=url;S.tab='out';
     S.tc.style.display=S.to.style.display=S.ed.style.display=S.rn.style.display='none';$('ngc-term').style.display='none'}
   else{
-    try{S.txt=await(await fetch(url)).text()}catch(e){if(window.notif)notif('Faylni ochib bo\'lmadi','error');return downloadFile(url,name)}
+    S.root.classList.add('on');S.tab='code';S.sc.style.display='flex';S.md.style.display='none';S.f.style.display='none';S.c.textContent=ngL('Yuklanmoqda…','Loading…','Загрузка…');S.g.textContent='';
+    try{if(TXC[url]!=null)S.txt=TXC[url];else{var tx=await(await fetch(url)).text();if(S.tk!==tk)return;S.txt=tx;if(!/^blob:/.test(url)){TXC[url]=tx;var ks=Object.keys(TXC);if(ks.length>8)delete TXC[ks[0]]}}}catch(e){if(S.tk!==tk)return;S.root.classList.remove('on');if(window.notif)notif('Faylni ochib bo\'lmadi','error');return downloadFile(url,name)}
+    if(S.tk!==tk)return;
     var pv=/^(html?|svg|md|markdown|csv)$/.test(S.ext);
     S.mdv=/^(md|markdown|csv)$/.test(S.ext);
     S.tc.style.display='';S.ed.style.display=mine?'':'none';S.orig=S.txt;S.to.style.display=pv?'':'none';S.rn.style.display=/^(html?|m?js)$/.test(S.ext)?'':'none';$('ngc-term').style.display='';
@@ -27136,7 +27138,7 @@ window.NGC={hl:hl,md:md,ext:ext};
   window.ngDropMedia=function(id){ var r=FAILED[id]; delete FAILED[id]; if(!r) return; try{ var a=list(r); for(var i=a.length-1;i>=0;i--) if(a[i]&&a[i].id===id) a.splice(i,1); }catch(e){} del(id); rerender(r); };
   /* avtomatik qayta yuborish YO'Q: faqat xatoli yuborilmalar chatda ko'rsatiladi */
   function restore(){
-    all().then(function(a){ a.forEach(function(r){
+    all().then(function(a){ var seen={},now=Date.now(); a.sort(function(x,y){ return (y.at||0)-(x.at||0); }); a=a.filter(function(r){ if(!r||!r.blob) return false; var k=(r.gid||r.to||'')+'|'+(r.name||'')+'|'+(r.sizeTxt||''); if(seen[k]||now-(r.at||0)>3*864e5){ if(!active[r.id]) del(r.id); return false; } seen[k]=1; return true; }); a.forEach(function(r){
       if(!r||!r.blob||active[r.id]) return; r.failed=1; FAILED[r.id]=r;
       try{ var arr=list(r); if(!arr.some(function(x){ return x&&x.id===r.id; })){ var l=mk(r,URL.createObjectURL(r.blob)); l._ngUp=1; l._ngFail=1; arr.push(l); } rerender(r); }catch(e){}
     }); decorate(); }).catch(function(){});
@@ -27528,10 +27530,13 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
         var id=f.name.replace(/\.bin$/i,''), nm=(window._ngNH&&window._ngNH[id])||'';
         var oe=(nm.match(/\.([A-Za-z0-9]{1,6})$/)||[])[1]; oe=oe&&oe.toLowerCase();
         var exts=[]; if(oe&&!/^(bin|exe|bat|sh|php|dll|msi|cmd|scr)$/.test(oe)) exts.push(oe);
-        ['txt','zip'].forEach(function(e){ if(exts.indexOf(e)<0) exts.push(e); });
+        ['txt','zip','pdf','jpg','png','json','csv','mp4'].forEach(function(e){ if(exts.indexOf(e)<0) exts.push(e); });
+        var mm={}; try{ mm=JSON.parse(localStorage.getItem('ng_okext')||'{}')||{}; }catch(_){}
+        var pf=mm[oe||'']; if(pf&&exts.indexOf(pf)>0){ exts.splice(exts.indexOf(pf),1); exts.unshift(pf); }
+        var cap=(f.size>3145728)?3:exts.length;
         var i=0;
         function mk(ext){ var d=new FormData(); fd.forEach(function(v,k){ if(k==='file') d.append('file',v,id+'.'+ext); else d.append(k,v); }); return d; }
-        function go(){ return base(url,mk(exts[i]),onp,up).catch(function(e){ var m=String(e&&e.message||''); if(/Cloudinary 4\d\d/.test(m)&&++i<exts.length) return go(); throw e; }); }
+        function go(){ var cur=exts[i]; return base(url,mk(cur),onp,up).then(function(r){ if(cur!==oe){ try{ mm[oe||'']=cur; localStorage.setItem('ng_okext',JSON.stringify(mm)); }catch(_){} } return r; },function(e){ var m=String(e&&e.message||''); if(/Cloudinary 4\d\d/.test(m)&&++i<cap) return go(); if(/Cloudinary 4\d\d/.test(m)) e.message=m+' [Cloudinary preset: Allowed formats]'; throw e; }); }
         return go();
       };
       window._ngXhrPost._b15=1;
@@ -27546,6 +27551,30 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
   /* 3) placeholder'ni Google tarjimoni buzmasin (ilovaning o'z lug'ati tarjima qiladi) */
   function nt(){ try{ [].forEach.call(document.querySelectorAll('[data-i18n-ph]'),function(e){ e.setAttribute('translate','no'); }); }catch(e){} }
   nt(); setTimeout(nt,1500); setTimeout(nt,5000); window.addEventListener('focus',nt);
+})();
+</script>
+
+<style id="ng-b16-css">
+/* NG-B16: ilova ichida alohida yuklash/yuborish kartalari kerak emas (telefon bildirishnomasi qoladi) */
+#ng-dlc,#ng-dlc .ng-dli{display:none!important}
+</style>
+<script id="ng-b16">
+/* NG-B16: bir fayl tanlash 2+ marta ishlamasin (4 soniya ichida bir xil fayl e'tiborga olinmaydi) */
+(function(){
+  var h=window.handleMediaFile; if(typeof h!=='function'||h._b16) return;
+  var last={k:'',t:0};
+  var w=function(inp){
+    try{
+      var f=inp&&inp.files&&inp.files[0];
+      if(f){
+        var k=f.name+'|'+f.size+'|'+f.lastModified+'|'+((typeof pendingAttachType!=='undefined')?pendingAttachType:'')+'|'+((typeof currentChatUserId!=='undefined')?currentChatUserId:'')+'|'+((typeof currentGroupId!=='undefined')?currentGroupId:''), n=Date.now();
+        if(k===last.k&&n-last.t<4000){ try{ inp.value=''; }catch(e){} return; }
+        last={k:k,t:n};
+      }
+    }catch(e){}
+    return h.apply(this,arguments);
+  };
+  w._b16=1; window.handleMediaFile=w;
 })();
 </script>
 
