@@ -533,6 +533,35 @@ object NGDl {
     @Volatile private var apkP = -1
     fun apkRunning(): Boolean = apkBusy.get()
 
+    private class NewerApk(val tag: String, val url: String) : Exception("newer")
+
+    private fun verNum(s: String): Long {
+        val n = Regex("\\d+").findAll(s).map { it.value.toLong() }.toList()
+        return ((n.getOrElse(0) { 0L }) * 1000L + n.getOrElse(1) { 0L }) * 1000L + n.getOrElse(2) { 0L }
+    }
+
+    // GitHub'dagi eng so'nggi reliz: (tag, apk url) yoki null
+    private fun latestApk(): Pair<String, String>? {
+        var cn: HttpURLConnection? = null
+        return try {
+            cn = URL("https://api.github.com/repos/lutfullossr-creator/NanoGram/releases/latest").openConnection() as HttpURLConnection
+            cn.connectTimeout = 10000
+            cn.readTimeout = 10000
+            cn.setRequestProperty("Accept", "application/vnd.github+json")
+            cn.setRequestProperty("User-Agent", "NanoGram")
+            if (cn.responseCode != 200) return null
+            val j = JSONObject(cn.inputStream.bufferedReader().readText())
+            val tag = j.optString("tag_name", "")
+            val as0 = j.optJSONArray("assets")
+            var u = ""
+            if (as0 != null) for (k in 0 until as0.length()) {
+                val a = as0.getJSONObject(k)
+                if (a.optString("name").endsWith(".apk")) { u = a.optString("browser_download_url"); break }
+            }
+            if (tag.isEmpty() || u.isEmpty()) null else Pair(tag, u)
+        } catch (e: Throwable) { null } finally { try { cn?.disconnect() } catch (e: Throwable) {} }
+    }
+
     fun apk(c: Context, url: String, js0: ((String) -> Unit)?) {
         if (js0 != null) apkJs = js0
         // Allaqachon yuklanyapti: ikkinchi yuklashni boshlamaymiz, faqat holatni ko'rsatamiz
@@ -551,9 +580,64 @@ object NGDl {
             post(c, id, title, NGL.t(c, "dl_run"), -1, "run", null, 0L)
             val part = File(c.cacheDir, "update.apk.part")
             val dest = File(c.cacheDir, "update.apk")
+            val sp = c.getSharedPreferences("ng", 0)
+            val newer = java.util.concurrent.atomic.AtomicReference<Pair<String, String>?>(null)
             try {
-                pull(c, id, url, "", part, title) { o ->
-                    if (o.optString("s") == "p" && o.optInt("p", -1) >= 0) { apkP = o.optInt("p"); js("p:" + o.optInt("p")) }
+                // Eng so'nggi versiyani tanlaymiz (1.51 so'ralgan bo'lsa-yu 1.52 chiqqan bo'lsa, 1.52 yuklanadi)
+                var tUrl = url
+                var tTag = Regex("/download/([^/]+)/").find(url)?.groupValues?.get(1) ?: ""
+                val l0 = latestApk()
+                if (l0 != null && verNum(l0.first) >= verNum(tTag)) { tUrl = l0.second; tTag = l0.first }
+                // Boshqa versiyaning yarim fayli bo'lsa, o'chiramiz
+                if (sp.getString("apk_tag", "") != tTag) part.delete()
+                sp.edit().putString("apk_tag", tTag).apply()
+                // Yuklash paytida yangi versiya chiqsa sezish uchun fon tekshiruvi
+                val watcher = Thread {
+                    try {
+                        while (apkBusy.get()) {
+                            Thread.sleep(20000L)
+                            val l = latestApk()
+                            if (l != null && verNum(l.first) > verNum(tTag)) { newer.set(l); break }
+                        }
+                    } catch (e: Throwable) {}
+                }
+                watcher.isDaemon = true
+                watcher.start()
+                var guard = 0
+                while (true) {
+                    try {
+                        pull(c, id, tUrl, "", part, title) { o ->
+                            if (o.optString("s") == "p" && o.optInt("p", -1) >= 0) { apkP = o.optInt("p"); js("p:" + o.optInt("p")) }
+                            val nw = newer.get()
+                            if (nw != null) throw NewerApk(nw.first, nw.second)
+                        }
+                        val nw2 = newer.get()
+                        if (nw2 != null && guard < 5) throw NewerApk(nw2.first, nw2.second)
+                        break
+                    } catch (e: NewerApk) {
+                        guard++
+                        newer.set(null)
+                        part.delete()
+                        tUrl = e.url
+                        tTag = e.tag
+                        sp.edit().putString("apk_tag", tTag).apply()
+                        apkP = -1
+                        js("start")
+                        post(c, id, title, NGL.t(c, "dl_run"), -1, "run", null, 0L)
+                        if (!watcher.isAlive) {
+                            val w2 = Thread {
+                                try {
+                                    while (apkBusy.get()) {
+                                        Thread.sleep(20000L)
+                                        val l = latestApk()
+                                        if (l != null && verNum(l.first) > verNum(tTag)) { newer.set(l); break }
+                                    }
+                                } catch (x: Throwable) {}
+                            }
+                            w2.isDaemon = true
+                            w2.start()
+                        }
+                    }
                 }
                 if (part.length() < 100000L) throw Exception("fayl kichik")
                 // APK to'liq yuklanganini tekshiramiz (uzilgan/buzilgan fayl "paket yaroqsiz" xatosini beradi)
