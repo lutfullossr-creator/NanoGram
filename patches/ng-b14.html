@@ -1,0 +1,21 @@
+<style id="ng-b14-css">
+/* O'yinlar oynasi pastdagi shisha navigatsiya ostigacha cho'ziladi: orqadagi sahifa ko'rinib qolmasin */
+#ng-games{inset:0!important}
+#ng-games iframe{height:calc(100% - var(--nav-h,64px))!important}
+</style>
+<script id="ng-b14">
+/* NG-B14: o'yinlar oynasi fonini o'yin sahifasi fonidan oladi (navigatsiya ostida ham bir xil rang) */
+(function(){
+  function paint(){
+    try{
+      var o=document.getElementById('ng-games'); if(!o||o.style.display==='none') return;
+      var f=o.querySelector('iframe'); var d=f&&f.contentDocument; if(!d||!d.body) return;
+      var c=getComputedStyle(d.body).backgroundColor;
+      if(!c||/rgba\(0, 0, 0, 0\)|transparent/.test(c)) c=getComputedStyle(d.documentElement).backgroundColor;
+      if(c&&!/rgba\(0, 0, 0, 0\)|transparent/.test(c)) o.style.background=c;
+    }catch(e){}
+  }
+  document.addEventListener('load',function(e){ if(e.target&&e.target.tagName==='IFRAME') setTimeout(paint,50); },true);
+  setInterval(paint,1500);
+})();
+</script>
