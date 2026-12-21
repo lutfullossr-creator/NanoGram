@@ -1,0 +1,40 @@
+<style id="ng-b15-css">
+.ng-failbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(255,59,48,.16);font-size:12px;line-height:16px;color:inherit}
+.ng-failbar span{flex:1 1 auto;min-width:0;font-weight:600}
+.ng-failbar button{border:0;border-radius:9px;padding:5px 11px;font:inherit;font-weight:700;background:#fff;color:#0a84ff;cursor:pointer}
+.ng-failbar button.x{background:rgba(255,255,255,.35);color:inherit;padding:5px 9px}
+.msg[data-ngfail] .msg-bubble{opacity:.88}
+</style>
+<script id="ng-b15">
+/* NG-B15: fayl 2 marta ketmasin; xato bo'lsa o'zi qayta yubormasin (chatda "Qayta urinish" tugmasi); Cloudinary "bin" formati rad etilsa boshqa kengaytma bilan yuboriladi */
+(function(){
+  /* 1) bin kengaytmasi rad etilsa: asl kengaytma -> txt -> zip */
+  try{
+    var base=window._ngXhrPost;
+    if(base&&!base._b15){
+      window._ngXhrPost=function(url,fd,onp,up){
+        var f=null; try{ f=fd.get('file'); }catch(e){}
+        if(!f||!/\.bin$/i.test(f.name||'')) return base(url,fd,onp,up);
+        var id=f.name.replace(/\.bin$/i,''), nm=(window._ngNH&&window._ngNH[id])||'';
+        var oe=(nm.match(/\.([A-Za-z0-9]{1,6})$/)||[])[1]; oe=oe&&oe.toLowerCase();
+        var exts=[]; if(oe&&!/^(bin|exe|bat|sh|php|dll|msi|cmd|scr)$/.test(oe)) exts.push(oe);
+        ['txt','zip'].forEach(function(e){ if(exts.indexOf(e)<0) exts.push(e); });
+        var i=0;
+        function mk(ext){ var d=new FormData(); fd.forEach(function(v,k){ if(k==='file') d.append('file',v,id+'.'+ext); else d.append(k,v); }); return d; }
+        function go(){ return base(url,mk(exts[i]),onp,up).catch(function(e){ var m=String(e&&e.message||''); if(/Cloudinary 4\d\d/.test(m)&&++i<exts.length) return go(); throw e; }); }
+        return go();
+      };
+      window._ngXhrPost._b15=1;
+    }
+  }catch(e){}
+  /* 2) chat qayta chizilganda "Qayta urinish" paneli yo'qolmasin */
+  ['renderChatWindow','renderGroupChatWindow'].forEach(function(n){
+    var f=window[n]; if(typeof f!=='function'||f._b15) return;
+    var w=function(){ var r=f.apply(this,arguments); try{ if(window._ngDecor){ window._ngDecor(); setTimeout(window._ngDecor,90); } }catch(e){} return r; };
+    w._b15=1; window[n]=w;
+  });
+  /* 3) placeholder'ni Google tarjimoni buzmasin (ilovaning o'z lug'ati tarjima qiladi) */
+  function nt(){ try{ [].forEach.call(document.querySelectorAll('[data-i18n-ph]'),function(e){ e.setAttribute('translate','no'); }); }catch(e){} }
+  nt(); setTimeout(nt,1500); setTimeout(nt,5000); window.addEventListener('focus',nt);
+})();
+</script>

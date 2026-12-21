@@ -12162,7 +12162,7 @@ async function uploadToStorage(dataUrlOrBlob, msgId, mediaType){
   } catch(e){
     try{ if(_up) _up.fail(e&&e.message); }catch(_){}
     console.error('uploadToStorage:',e);
-    try{ notif('Yuklash xatosi: '+(e&&e.message||'noma\u02BClum'),'error',6000); }catch(_){}
+    try{ notif(window.ngL?ngL('Yuborilmadi','Not sent','Не отправлено'):'Yuborilmadi','error',3500); }catch(_){}
     return null;
   }
 }
@@ -26246,6 +26246,7 @@ window.ngDlEvent=function(o){
 /* Yuborish (yuklash serverga) kartasi + bildirishnoma */
 window.ngUpStart=function(label,total){
   var id=uid('u'), it=card(id,'up',label), n=NN(), last=-1, lt=0;
+  try{ it.el.style.display='none'; }catch(e){}
   setP(it,0,'Yuborilmoqda… 0%');
   function nat(txt,pct,st){ try{ if(n&&n.progress) n.progress(id,'NanoGram · '+label,txt,pct,st); }catch(e){} }
   nat('Yuborilmoqda…',-1,'run');
@@ -26516,7 +26517,7 @@ window.doTranslate=async function(mid,key,lang){
         function go(){
           return base(url,fd,onp,up).catch(function(e){
             var m=String(e&&e.message||'');
-            if(/Bekor/.test(m)||/Cloudinary 4\d\d/.test(m)||++tries>12) throw e;
+            if(/Bekor/.test(m)||/Cloudinary 4\d\d/.test(m)||++tries>2) throw e;
             return new Promise(function(r){
               if(navigator.onLine===false){
                 window.addEventListener('online',function f(){window.removeEventListener('online',f);setTimeout(r,500)});
@@ -27042,7 +27043,7 @@ function run1(r){
 }
 window.handleMediaFile=function(inp){
   var f=inp&&inp.files&&inp.files[0];
-  if(!H||typeof pendingAttachType==='undefined'||pendingAttachType!=='file'||!f||!(currentChatUserId||currentGroupId))return H&&H.apply(this,arguments);
+  if(!H||true||typeof pendingAttachType==='undefined'||pendingAttachType!=='file'||!f||!(currentChatUserId||currentGroupId))return H&&H.apply(this,arguments);
   var r={id:'fo'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),to:currentChatUserId,gid:currentGroupId,name:f.name,size:f.size,type:f.type,ts:Date.now(),tries:0,file:f};
   LIVE[r.id]=r;
   return put(r).then(function(){inp.value='';run1(r)});
@@ -27052,7 +27053,7 @@ function resume(){
   op('readonly',function(s){return s.getAll()}).then(function(a){(a||[]).forEach(function(r){
     if(LIVE[r.id]&&LIVE[r.id].busy)return;
     if((r.tries||0)>=12||Date.now()-r.ts>7*864e5){del(r.id);return}
-    LIVE[r.id]=r;run1(r);
+    del(r.id);
   })});
 }
 [5000,15000,40000].forEach(function(t){setTimeout(resume,t)});window.addEventListener('online',resume);
@@ -27065,7 +27066,7 @@ window.NGC={hl:hl,md:md,ext:ext};
 /* NG-B8: fayl avval telefon xotirasiga (IndexedDB) saqlanadi, chatda darrov ko'rinadi, keyin yuboriladi; internet bo'lganda o'zi davom etadi */
 (function(){
   window.ngSlow=function(){ try{ var c=navigator.connection; return !!(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||''))); }catch(e){ return false; } };
-  var DBN='ng_outbox', ST='o', active={};
+  var DBN='ng_outbox', ST='o', active={}, FAILED={};
   function idb(){
     return new Promise(function(res,rej){
       try{ var r=indexedDB.open(DBN,1); r.onupgradeneeded=function(){ r.result.createObjectStore(ST,{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }catch(e){ rej(e); }
@@ -27097,14 +27098,14 @@ window.NGC={hl:hl,md:md,ext:ext};
     var arr=list(rec), local=null, burl=URL.createObjectURL(blob);
     for(var i=0;i<arr.length;i++) if(arr[i].id===rec.id){ local=arr[i]; break; }
     if(!local){ local=mk(rec,burl); local._ngUp=1; arr.push(local); } else { local.mediaData=burl; local._ngUp=1; }
+    delete local._ngFail; delete FAILED[rec.id]; (window._ngNH=window._ngNH||{})[rec.id]=rec.name;
     rerender(rec);
     var ut=rec.type==='image'?'_image_skip_compress':rec.type;
     return uploadToStorage(blob,rec.id,ut).then(function(url){
       delete active[rec.id];
       if(!url){
-        rec.tries=(rec.tries||0)+1;
-        if(rec.tries>=6||navigator.onLine!==false&&rec.tries>=3){ del(rec.id); var k=arr.indexOf(local); if(k>-1) arr.splice(k,1); rerender(rec); try{ notif('Fayl yuborilmadi','error',4000); }catch(e){} return; }
-        put(rec); try{ notif('Yuborilmadi — internet kelganda o\u02BBzi yuboriladi','error',4500); }catch(e){}
+        rec.tries=(rec.tries||0)+1; rec.failed=1; FAILED[rec.id]=rec; local._ngFail=1; put(rec);
+        rerender(rec); decorate();
         return;
       }
       var m=mk(rec,url); var k2=arr.indexOf(local); if(k2>-1) arr[k2]=m; else arr.push(m);
@@ -27120,13 +27121,29 @@ window.NGC={hl:hl,md:md,ext:ext};
     rec.blob=blob;
     return put(rec).catch(function(){}).then(function(){ return run(rec,blob); });
   };
-  function resume(){
-    all().then(function(a){ a.forEach(function(r){ if(r&&r.blob&&!active[r.id]) run(r,r.blob); }); }).catch(function(){});
+  function T(u,e,r){ try{ return window.ngL?ngL(u,e,r):u; }catch(x){ return u; } }
+  function decorate(){
+    try{ Object.keys(FAILED).forEach(function(id){
+      var el=document.querySelector('[data-mid="'+id+'"]'); if(!el||el.querySelector('.ng-failbar')) return;
+      el.setAttribute('data-ngfail','1');
+      var b=document.createElement('div'); b.className='ng-failbar'; b.setAttribute('translate','no');
+      b.innerHTML='<span>\u26A0 '+T('Yuborilmadi','Not sent','Не отправлено')+'</span><button type="button" onclick="event.stopPropagation();ngRetryMedia(\''+id+'\')">'+T('Qayta urinish','Retry','Повторить')+'</button><button type="button" class="x" onclick="event.stopPropagation();ngDropMedia(\''+id+'\')">\u2715</button>';
+      (el.querySelector('.msg-bubble')||el).appendChild(b);
+    }); }catch(e){}
+  }
+  window._ngDecor=decorate;
+  window.ngRetryMedia=function(id){ var r=FAILED[id]; if(!r||!r.blob||active[id]) return; delete FAILED[id]; run(r,r.blob); };
+  window.ngDropMedia=function(id){ var r=FAILED[id]; delete FAILED[id]; if(!r) return; try{ var a=list(r); for(var i=a.length-1;i>=0;i--) if(a[i]&&a[i].id===id) a.splice(i,1); }catch(e){} del(id); rerender(r); };
+  /* avtomatik qayta yuborish YO'Q: faqat xatoli yuborilmalar chatda ko'rsatiladi */
+  function restore(){
+    all().then(function(a){ a.forEach(function(r){
+      if(!r||!r.blob||active[r.id]) return; r.failed=1; FAILED[r.id]=r;
+      try{ var arr=list(r); if(!arr.some(function(x){ return x&&x.id===r.id; })){ var l=mk(r,URL.createObjectURL(r.blob)); l._ngUp=1; l._ngFail=1; arr.push(l); } rerender(r); }catch(e){}
+    }); decorate(); }).catch(function(){});
   }
   /* eski blob: bubble'lar saqlanib qolmasin */
   function purge(){ try{ [DB.messages,DB.groupMessages].forEach(function(o){ Object.keys(o||{}).forEach(function(k){ var a=o[k]; if(!Array.isArray(a)) return; for(var i=a.length-1;i>=0;i--) if(a[i]&&a[i]._ngUp&&!active[a[i].id]) a.splice(i,1); }); }); }catch(e){} }
-  setTimeout(function(){ purge(); resume(); },5000);
-  window.addEventListener('online',function(){ setTimeout(resume,1500); });
+  setTimeout(function(){ purge(); restore(); },5000);
 })();
 </script>
 
@@ -27488,6 +27505,47 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
   }
   document.addEventListener('load',function(e){ if(e.target&&e.target.tagName==='IFRAME') setTimeout(paint,50); },true);
   setInterval(paint,1500);
+})();
+</script>
+
+<style id="ng-b15-css">
+.ng-failbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(255,59,48,.16);font-size:12px;line-height:16px;color:inherit}
+.ng-failbar span{flex:1 1 auto;min-width:0;font-weight:600}
+.ng-failbar button{border:0;border-radius:9px;padding:5px 11px;font:inherit;font-weight:700;background:#fff;color:#0a84ff;cursor:pointer}
+.ng-failbar button.x{background:rgba(255,255,255,.35);color:inherit;padding:5px 9px}
+.msg[data-ngfail] .msg-bubble{opacity:.88}
+</style>
+<script id="ng-b15">
+/* NG-B15: fayl 2 marta ketmasin; xato bo'lsa o'zi qayta yubormasin (chatda "Qayta urinish" tugmasi); Cloudinary "bin" formati rad etilsa boshqa kengaytma bilan yuboriladi */
+(function(){
+  /* 1) bin kengaytmasi rad etilsa: asl kengaytma -> txt -> zip */
+  try{
+    var base=window._ngXhrPost;
+    if(base&&!base._b15){
+      window._ngXhrPost=function(url,fd,onp,up){
+        var f=null; try{ f=fd.get('file'); }catch(e){}
+        if(!f||!/\.bin$/i.test(f.name||'')) return base(url,fd,onp,up);
+        var id=f.name.replace(/\.bin$/i,''), nm=(window._ngNH&&window._ngNH[id])||'';
+        var oe=(nm.match(/\.([A-Za-z0-9]{1,6})$/)||[])[1]; oe=oe&&oe.toLowerCase();
+        var exts=[]; if(oe&&!/^(bin|exe|bat|sh|php|dll|msi|cmd|scr)$/.test(oe)) exts.push(oe);
+        ['txt','zip'].forEach(function(e){ if(exts.indexOf(e)<0) exts.push(e); });
+        var i=0;
+        function mk(ext){ var d=new FormData(); fd.forEach(function(v,k){ if(k==='file') d.append('file',v,id+'.'+ext); else d.append(k,v); }); return d; }
+        function go(){ return base(url,mk(exts[i]),onp,up).catch(function(e){ var m=String(e&&e.message||''); if(/Cloudinary 4\d\d/.test(m)&&++i<exts.length) return go(); throw e; }); }
+        return go();
+      };
+      window._ngXhrPost._b15=1;
+    }
+  }catch(e){}
+  /* 2) chat qayta chizilganda "Qayta urinish" paneli yo'qolmasin */
+  ['renderChatWindow','renderGroupChatWindow'].forEach(function(n){
+    var f=window[n]; if(typeof f!=='function'||f._b15) return;
+    var w=function(){ var r=f.apply(this,arguments); try{ if(window._ngDecor){ window._ngDecor(); setTimeout(window._ngDecor,90); } }catch(e){} return r; };
+    w._b15=1; window[n]=w;
+  });
+  /* 3) placeholder'ni Google tarjimoni buzmasin (ilovaning o'z lug'ati tarjima qiladi) */
+  function nt(){ try{ [].forEach.call(document.querySelectorAll('[data-i18n-ph]'),function(e){ e.setAttribute('translate','no'); }); }catch(e){} }
+  nt(); setTimeout(nt,1500); setTimeout(nt,5000); window.addEventListener('focus',nt);
 })();
 </script>
 
