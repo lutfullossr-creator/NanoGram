@@ -27621,11 +27621,20 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
 #ngq-rect u[data-h=br]{right:-12px;bottom:-12px}#ngq-rect u[data-h=br]:after{right:4px;bottom:4px;border-left:0;border-top:0}
 #ngqv-tr{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;touch-action:pan-x}
 #ngqv-tr .ng-car-s{background:#000}
+.ngq-more{margin-left:auto;align-self:flex-start;border:0;background:none;color:var(--text2,#888);font-size:24px;line-height:1;padding:4px 10px;border-radius:12px;cursor:pointer;transition:transform .15s}
+.ngq-more:active{transform:scale(.85)}
+#ngq-sheet{background:rgba(0,0,0,.4);justify-content:flex-end;gap:8px;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))}
+#ngq-sheet>div{display:flex;flex-direction:column;gap:1px;background:var(--border,#ddd);border-radius:16px;overflow:hidden;animation:ngqUp .22s ease}
+#ngq-sheet button{border:0;background:var(--card,#fff);color:var(--accent,#0a84ff);font:inherit;font-size:17px;font-weight:600;padding:16px;cursor:pointer;transition:opacity .15s,transform .15s}
+#ngq-sheet>button{border-radius:16px;animation:ngqUp .22s ease}
+#ngq-sheet button.r{color:#ff453a}
+#ngq-sheet button:active{opacity:.6;transform:scale(.98)}
+@keyframes ngqUp{from{transform:translateY(40px);opacity:0}}
 </style>
 <script id="ng-b17">
 /* NG-B17: Savollarga rasm (12 tagacha), ko'p rasmli karusel (1-rasm, qolganlari surib ko'riladi), kesish (crop) */
 (function(){
-  var MAX=12, S={imgs:[],busy:0,pos:{}};
+  var MAX=12, S={imgs:[],busy:0,pos:{},edit:null};
   function L(u,e,r){ try{ return window.ngL?ngL(u,e,r):u; }catch(x){ return u; } }
   function $(s,r){ return (r||document).querySelector(s); }
   function clamp(v,a,b){ return v<a?a:v>b?b:v; }
@@ -27650,12 +27659,14 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
     box.innerHTML='<button type="button" class="ngq-add"></button><input type="file" accept="image/*" multiple hidden><div id="ngq-strip"></div><div class="ngq-hint"></div>';
     hint.parentNode.insertBefore(box,hint);
     var inp=$('input',box);
+    /* Android WebView (APK) ko'p tanlovda faylni qaytarmaydi - bittadan tanlanadi */
+    if(/Android/i.test(navigator.userAgent)||window.NGNative) inp.multiple=false;
     $('.ngq-add',box).onclick=function(){ if(S.busy) return; if(S.imgs.length>=MAX){ notif(L('Ko\u02BBpi bilan 12 ta rasm','Max 12 photos','Максимум 12 фото'),'error'); return; } inp.value=''; inp.click(); };
     inp.onchange=function(){
       var fs=[].slice.call(inp.files||[]).filter(function(f){ return /^image\//.test(f.type)||!f.type; });
       var room=MAX-S.imgs.length; if(fs.length>room){ notif(L('Ko\u02BBpi bilan 12 ta rasm','Max 12 photos','Максимум 12 фото'),'error'); fs=fs.slice(0,room); }
       var p=Promise.resolve();
-      fs.forEach(function(f){ p=p.then(function(){ return prep(f).then(function(b){ if(b) S.imgs.push({blob:b,url:URL.createObjectURL(b)}); render(); }).catch(function(){}); }); });
+      fs.forEach(function(f){ p=p.then(function(){ return prep(f).then(function(b){ if(b) S.imgs.push({blob:b,url:URL.createObjectURL(b)}); render(); }).catch(function(){ notif(L('Rasm ochilmadi','Could not open photo','Не удалось открыть фото'),'error'); }); }); });
     };
     render();
   }
@@ -27674,6 +27685,7 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
 
   /* ---------- crop ---------- */
   function crop(it){
+    if(!it.blob){ fetch(it.url).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){ it.blob=b; crop(it); }).catch(function(){ notif(L('Rasm ochilmadi','Could not open photo','Не удалось открыть фото'),'error'); }); return; }
     var ov=document.createElement('div'); ov.className='ng-ov on'; ov.setAttribute('translate','no');
     ov.innerHTML='<div class="ng-ov-top"><button type="button" class="c"></button><span></span><button type="button" class="p"></button></div><div id="ngq-stage"></div><div class="ng-ov-bot"></div>';
     document.body.appendChild(ov);
@@ -27721,25 +27733,36 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
     $('.p',ov).onclick=function(){
       var k=src.width/W, c=document.createElement('canvas'); c.width=Math.max(1,Math.round(R.w*k)); c.height=Math.max(1,Math.round(R.h*k));
       c.getContext('2d').drawImage(src,R.x*k,R.y*k,R.w*k,R.h*k,0,0,c.width,c.height);
-      toBlob(c,.88).then(function(b){ if(b){ URL.revokeObjectURL(it.url); it.blob=b; it.url=URL.createObjectURL(b); render(); } close(); });
+      toBlob(c,.88).then(function(b){ if(b){ URL.revokeObjectURL(it.url); it.blob=b; it.url=URL.createObjectURL(b); it.remote=null; render(); } close(); });
     };
     load(it.blob).then(function(im){ src=im; setTimeout(show,30); }).catch(close);
   }
 
   /* ---------- yuborish: avval rasmlar yuklanadi, so'ng savol ---------- */
+  async function upload(list,btn){
+    var urls=[];
+    for(var i=0;i<list.length;i++){
+      var it=list[i];
+      if(!it.remote){
+        if(btn) btn.textContent=L('Rasmlar yuklanmoqda ','Uploading photos ','Загрузка фото ')+(i+1)+'/'+list.length+'\u2026';
+        var u=await uploadToStorage(it.blob,'qi_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,6),'_image_skip_compress');
+        if(!u) throw new Error('up'); it.remote=u;
+      }
+      urls.push(it.remote);
+    }
+    return urls;
+  }
+  function failUp(){ try{ notif(L('Rasmlar yuborilmadi. Qayta urinib ko\u02BBring','Photos not sent. Try again','Фото не отправлены. Повторите'),'error',4000); }catch(x){} }
   var po=window.postQuestion;
   if(typeof po==='function'&&!po._b17){
     window.postQuestion=async function(){
-      if(!S.imgs.length||S.busy) return po.apply(this,arguments);
-      var ta=$('#ask-text'), btn=$('#ask-modal .btn-main'), old=btn?btn.innerHTML:'', urls=[], n=S.imgs.length;
+      if(S.busy) return;
+      if(S.edit) return saveEdit();
+      if(!S.imgs.length) return po.apply(this,arguments);
+      var ta=$('#ask-text'), btn=$('#ask-modal .btn-main'), old=btn?btn.innerHTML:'', urls;
       S.busy=1; if(btn) btn.disabled=true;
-      try{
-        for(var i=0;i<n;i++){
-          if(btn) btn.textContent=L('Rasmlar yuklanmoqda ','Uploading photos ','Загрузка фото ')+(i+1)+'/'+n+'\u2026';
-          var u=await uploadToStorage(S.imgs[i].blob,'qi_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,6),'_image_skip_compress');
-          if(!u) throw new Error('up'); urls.push(u);
-        }
-      }catch(e){ S.busy=0; if(btn){ btn.disabled=false; btn.innerHTML=old; } try{ notif(L('Rasmlar yuborilmadi. Qayta urinib ko\u02BBring','Photos not sent. Try again','Фото не отправлены. Повторите'),'error',4000); }catch(x){} return; }
+      try{ urls=await upload(S.imgs.slice(),btn); }
+      catch(e){ S.busy=0; if(btn){ btn.disabled=false; btn.innerHTML=old; } failUp(); return; }
       var fs=window.fbSaveQuestion, blank=!ta.value.trim();
       window.fbSaveQuestion=function(q){ try{ if(q&&q.images===undefined&&/^q_\d+$/.test(String(q.id))&&Date.now()-(+String(q.id).slice(2))<8000){ q.images=urls; if(q.text==='\uD83D\uDCF7'&&blank) q.text=''; } }catch(e){} return fs.apply(this,arguments); };
       if(blank) ta.value='\uD83D\uDCF7';
@@ -27749,8 +27772,106 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
     };
     window.postQuestion._b17=1;
   }
+
+  /* ---------- NG-QEDIT: o'z savolini tahrirlash va o'chirish ---------- */
+  function find(id){ return (DB.questions||[]).find(function(x){ return x.id===id; }); }
+  function mine(q){ return !!(q&&DB.currentUser&&q.userId===DB.currentUser.id); }
+  function online(){ if(window.fbDB&&navigator.onLine) return true; notif(L('Internet yo\u02BBq','No internet','Нет интернета'),'error'); return false; }
+  function refresh(id){
+    try{ renderQuestions(); }catch(e){}
+    try{ renderHomeLatestQ(); }catch(e){}
+    try{ updateStats(); }catch(e){}
+    try{ if($('#answer-page.open')&&currentQId===id&&find(id)) openAnswerPage(id,true); }catch(e){}
+    try{ if($('#page-profile.active')) renderProfile(); }catch(e){}
+  }
+  function startEdit(id){
+    var q=find(id); if(!mine(q)||S.busy) return;
+    window.openAskModal();
+    var ta=$('#ask-text'), btn=$('#ask-modal .btn-main'), ti=$('#ask-modal .modal-title'), x=$('.modal-close',ti), hint=$('#daily-q-hint');
+    S.draft={t:ta.value,imgs:S.imgs,title:ti.innerHTML,btn:btn.innerHTML};
+    S.edit=id; S.imgs=(q.images||[]).map(function(u){ return {url:u,remote:u,blob:null}; });
+    ta.value=q.text||''; updateCharCount();
+    ti.innerHTML='<span translate="no">\u270F\uFE0F '+L('Savolni tahrirlash','Edit question','Изменить вопрос')+'</span>'; if(x) ti.appendChild(x);
+    btn.innerHTML='<span translate="no">'+L('Saqlash','Save','Сохранить')+'</span>';
+    hint.style.display='none'; render();
+  }
+  function endEdit(){
+    if(!S.edit) return; S.edit=null;
+    var d=S.draft, ta=$('#ask-text'), btn=$('#ask-modal .btn-main');
+    S.imgs.forEach(function(it){ try{ URL.revokeObjectURL(it.url); }catch(e){} });
+    S.imgs=d.imgs; ta.value=d.t; updateCharCount();
+    $('#ask-modal .modal-title').innerHTML=d.title; btn.innerHTML=d.btn; btn.disabled=false;
+    $('#daily-q-hint').style.display=''; render();
+  }
+  async function saveEdit(){
+    var id=S.edit, ta=$('#ask-text'), btn=$('#ask-modal .btn-main'), old=btn.innerHTML;
+    var text=ta.value.trim().slice(0,3600), list=S.imgs.slice();
+    if(!mine(find(id))){ closeAskModal(); endEdit(); return; }
+    if(!text&&!list.length){ notif(t('q_empty_err'),'error'); return; }
+    if(!online()) return;
+    S.busy=1; btn.disabled=true;
+    try{
+      var urls=await upload(list,btn);
+      if(S.edit!==id) return; /* oyna yopilgan - bekor */
+      var patch={text:text,images:urls.length?urls:null,edited:Date.now()};
+      /* faqat o'zgargan maydonlar: like/ko'rishlar saqlanib qoladi */
+      await window.fbDB.ref('tx_questions/'+id).update(patch);
+      var q=find(id); if(q){ Object.assign(q,patch); if(!patch.images) delete q.images; }
+      delete S.pos[id];
+      closeAskModal(); endEdit();
+      notif(L('\u2705 Saqlandi','\u2705 Saved','\u2705 Сохранено'),'success'); refresh(id);
+    }catch(e){ console.warn('q-edit',e); notif(L('Saqlanmadi. Qayta urinib ko\u02BBring','Not saved. Try again','Не сохранено. Повторите'),'error',4000); }
+    finally{ S.busy=0; if(S.edit===id){ btn.disabled=false; btn.innerHTML=old; } }
+  }
+  function drop(id){
+    DB.questions=(DB.questions||[]).filter(function(x){ return x.id!==id; });
+    if(DB.answers) delete DB.answers[id];
+    try{ if($('#answer-page.open')&&currentQId===id) closeAnswerPage(); }catch(e){}
+    refresh(id);
+  }
+  function removeQ(id){
+    if(!mine(find(id))) return;
+    if(!confirm(L('Savol va uning javoblari o\u02BBchirilsinmi?','Delete this question and its answers?','Удалить вопрос и ответы?'))||!online()) return;
+    window.fbDB.ref('tx_questions/'+id).remove().then(function(){
+      window.fbDB.ref('tx_answers/'+id).remove().catch(function(){});
+      drop(id); notif(L('O\u02BBchirildi','Deleted','Удалено'),'success');
+    }).catch(function(){ notif(L('O\u02BBchirilmadi','Not deleted','Не удалено'),'error'); });
+  }
+  function sheet(id){
+    var ov=document.createElement('div'); ov.className='ng-ov on'; ov.id='ngq-sheet'; ov.setAttribute('translate','no');
+    ov.innerHTML='<div><button type="button" data-a="e">\u270F\uFE0F '+L('Tahrirlash','Edit','Изменить')+'</button><button type="button" data-a="d" class="r">\uD83D\uDDD1 '+L('O\u02BBchirish','Delete','Удалить')+'</button></div><button type="button" data-a="c">'+L('Bekor qilish','Cancel','Отмена')+'</button>';
+    function close(){ try{ ov.remove(); }catch(e){} }
+    ov.__ngClose=close;
+    ov.onclick=function(e){ var a=e.target.getAttribute('data-a'); if(e.target!==ov&&!a) return; close(); if(a==='e') startEdit(id); else if(a==='d') removeQ(id); };
+    document.body.appendChild(ov);
+  }
+  function own(card,head,q){
+    var tm=card.querySelector('.q-time');
+    if(tm&&q.edited&&!tm.querySelector('.ngq-ed')){ var s=document.createElement('span'); s.className='ngq-ed'; s.textContent=' \u00B7 '+L('tahrirlangan','edited','изменено'); tm.appendChild(s); }
+    if(!head||!mine(q)||card.querySelector('.ngq-more')) return;
+    var b=document.createElement('button'); b.type='button'; b.className='ngq-more'; b.textContent='\u22EF'; b.setAttribute('aria-label','menu');
+    b.onclick=function(e){ e.stopPropagation(); sheet(q.id); };
+    head.appendChild(b);
+  }
+  /* boshqalarning tahriri/o'chirishi darhol ko'rinadi */
+  var live=false;
+  function attachLive(){
+    if(live||!window.fbDB||!window.fbAuth||!window.fbAuth.currentUser) return; live=true;
+    var ref=window.fbDB.ref('tx_questions').orderByChild('time').limitToLast(100), off=function(){ live=false; };
+    ref.on('child_changed',function(sn){
+      var n=sn.val(), q=n&&find(n.id); if(!q||(q.edited||0)>=(n.edited||0)) return;
+      q.text=n.text||''; q.edited=n.edited; if(n.images) q.images=n.images; else delete q.images; refresh(q.id);
+    },off);
+    ref.on('child_removed',function(sn){
+      var id=sn.key; if(!find(id)) return;
+      window.fbDB.ref('tx_questions/'+id).once('value').then(function(x){ if(!x.exists()) drop(id); }).catch(function(){});
+    },off);
+  }
+  var am=$('#ask-modal');
+  if(am) new MutationObserver(function(){ if(!am.classList.contains('open')) endEdit(); }).observe(am,{attributes:true,attributeFilter:['class']});
+
   var oa=window.openAskModal;
-  if(typeof oa==='function'&&!oa._b17){ window.openAskModal=function(){ var r=oa.apply(this,arguments); try{ mountPicker(); render(); }catch(e){} return r; }; window.openAskModal._b17=1; }
+  if(typeof oa==='function'&&!oa._b17){ window.openAskModal=function(){ try{ endEdit(); }catch(e){} var r=oa.apply(this,arguments); try{ mountPicker(); render(); }catch(e){} return r; }; window.openAskModal._b17=1; }
   mountPicker();
 
   /* ---------- karusel ---------- */
@@ -27789,21 +27910,23 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
   }
   function decorList(){
     try{ [].forEach.call(document.querySelectorAll('.q-card[data-qid]'),function(card){
-      if(card.querySelector('.ng-car')) return;
-      var q=(DB.questions||[]).find(function(x){ return x.id===card.getAttribute('data-qid'); });
-      if(!q||!q.images||!q.images.length) return;
+      var q=find(card.getAttribute('data-qid')); if(!q) return;
+      own(card,card.querySelector('.q-author'),q);
+      if(card.querySelector('.ng-car')||!q.images||!q.images.length) return;
       var f=card.querySelector('.q-footer'); if(f) card.insertBefore(build(q),f);
     }); }catch(e){}
   }
   function decorAns(){
     try{
-      var card=document.querySelector('.ans-q-card'); if(!card||card.querySelector('.ng-car')) return;
-      var q=(DB.questions||[]).find(function(x){ return x.id===currentQId; }); if(!q||!q.images||!q.images.length) return;
+      var card=document.querySelector('.ans-q-card'); if(!card) return;
+      var q=find(currentQId); if(!q) return;
+      own(card,card.children[0],q);
+      if(card.querySelector('.ng-car')||!q.images||!q.images.length) return;
       var t=card.children[1]; if(t&&t.nextSibling) card.insertBefore(build(q),t.nextSibling); else card.appendChild(build(q));
     }catch(e){}
   }
   function wrap(name,fn){ var f=window[name]; if(typeof f!=='function'||f._b17) return; var w=function(){ var r=f.apply(this,arguments); try{ fn(); }catch(e){} return r; }; w._b17=1; window[name]=w; }
-  wrap('renderQuestions',decorList);
+  wrap('renderQuestions',function(){ attachLive(); decorList(); });
   wrap('openAnswerPage',decorAns);
   setTimeout(decorList,800); setTimeout(decorList,3000);
 })();
