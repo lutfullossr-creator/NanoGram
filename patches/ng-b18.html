@@ -1,0 +1,32 @@
+<style id="ng-b18-css">
+/* Google tarjimon qoldiq belgisi chiqmasin */
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,.VIpgJd-ZVi9od-aZ2wEe-OiiCO,.VIpgJd-ZVi9od-ORHb-OEVmcd,.goog-te-gadget-icon,.goog-te-menu-frame,#goog-gt-tt{display:none!important}
+/* Fayl kartochkasi tugmalari */
+.ngf-act{gap:10px;margin-top:12px}
+.ngf-b{height:40px;border-radius:14px;font-size:13.5px;font-weight:700;gap:7px;letter-spacing:.1px;transition:transform .12s,background .2s,box-shadow .2s}
+.ngf-b:active{transform:scale(.96);opacity:1}
+.ngf-i{width:17px;height:17px;flex:none}
+.msg.mine .ngf-b{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.msg.mine .ngf-b.p{background:#fff;color:#0a6cf0;border-color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.msg.mine .ngf-b.ngf-dl:active{background:rgba(255,255,255,.32)}
+.msg.theirs .ngf-b{background:rgba(10,132,255,.12);color:#0a84ff;border:1px solid rgba(10,132,255,.28)}
+.msg.theirs .ngf-b.p{background:linear-gradient(180deg,#2b9bff,#0a7aff);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(10,132,255,.35)}
+/* Kod ko'ruvchi: tugmalar sig'sin */
+.ngc-t{gap:6px}.ngc-t button{padding:0 12px;font-size:14px}
+</style>
+<script id="ng-b18">
+/* NG-B18: fayl matni telefonda saqlanadi (tez ochiladi), tarjima: Google'siz */
+(function(){
+  var OK=function(u){ return /^https?:/.test(u); };
+  window._ngFTxt=async function(url){
+    var c=null; try{ c=window.caches&&OK(url)?await caches.open('ng-files'):null; }catch(e){}
+    if(c){ try{ var r=await c.match(url); if(r) return await r.text(); }catch(e){} }
+    var resp=await fetch(url); if(!resp.ok) throw new Error('http '+resp.status);
+    if(c){ try{ resp.clone().blob().then(function(b){ if(b.size<3e6) return c.put(url,new Response(b)).then(function(){ return c.keys(); }).then(function(ks){ if(ks.length>40) c.delete(ks[0]); }); }).catch(function(){}); }catch(e){} }
+    return await resp.text();
+  };
+  window._ngFPut=function(url,blob){
+    try{ if(!blob||blob.size>3e6||!OK(url)||!window.caches) return; caches.open('ng-files').then(function(c){ return c.put(url,new Response(blob)); }).catch(function(){}); }catch(e){}
+  };
+})();
+</script>
