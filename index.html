@@ -5135,6 +5135,7 @@ body.light-mode .im-notif { background: #fff; box-shadow: 0 4px 20px rgba(0,80,1
 
 <!-- BOTTOM NAV -->
 <nav id="nav">
+  <span class="ng-pill" aria-hidden="true"></span>
   <button class="nav-btn" onclick="goPage('questions')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     <span class="lbl" data-i18n="nav_questions">Savollar</span>
@@ -5157,6 +5158,7 @@ body.light-mode .im-notif { background: #fff; box-shadow: 0 4px 20px rgba(0,80,1
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
     <span class="lbl" data-i18n="nav_profile">Profil</span>
   </button>
+  <span class="ng-tip" aria-hidden="true"></span>
 </nav>
 
 <!-- ASK MODAL -->
@@ -27153,6 +27155,317 @@ window.NGC={hl:hl,md:md,ext:ext};
   function send(){ try{ var l=(typeof currentLang!=='undefined'&&currentLang)||localStorage.getItem('nanogramLang')||'uz'; if(window.NGNative&&NGNative.setLang) NGNative.setLang(l); }catch(e){} }
   send(); setTimeout(send,1500); setTimeout(send,6000);
   window.addEventListener('focus',send);
+})();
+</script>
+
+<style id="ng-glass-nav-css">
+/* NG-GLASS-NAV-1: Telegram/iOS26 uslubidagi shisha kapsula navigatsiya */
+:root{--nav-h:calc(80px + env(safe-area-inset-bottom,0px))}
+html body #nav{
+  position:fixed!important;left:14px!important;right:14px!important;
+  bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;top:auto!important;
+  margin:0 auto!important;width:auto!important;max-width:500px!important;height:64px!important;
+  padding:5px!important;gap:0!important;box-sizing:border-box!important;
+  align-items:stretch!important;justify-content:space-between!important;
+  border-radius:32px!important;
+  background:rgba(40,40,44,.5)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(190%)!important;backdrop-filter:blur(26px) saturate(190%)!important;
+  border:1px solid rgba(255,255,255,.15)!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.42),0 2px 8px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.05)!important;
+  z-index:1000;overflow:visible;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+html body.light-mode #nav{
+  background:rgba(255,255,255,.58)!important;
+  border:1px solid rgba(255,255,255,.9)!important;
+  box-shadow:0 12px 30px rgba(20,30,60,.16),0 2px 6px rgba(20,30,60,.08),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(0,0,0,.04)!important;
+}
+html.lite body #nav{
+  -webkit-backdrop-filter:blur(14px) saturate(160%)!important;backdrop-filter:blur(14px) saturate(160%)!important;
+  background:rgba(34,34,38,.72)!important;
+}
+html.lite body.light-mode #nav{background:rgba(255,255,255,.8)!important}
+
+html body #nav .nav-btn{
+  position:relative;z-index:2;flex:1 1 0!important;width:auto!important;min-width:0!important;height:auto!important;
+  padding:0!important;gap:3px!important;border-radius:27px!important;background:none!important;box-shadow:none!important;
+  border:none!important;outline:none;-webkit-tap-highlight-color:transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transform:none!important;transition:color .2s!important;
+}
+html body #nav .nav-btn:active{scale:1!important;opacity:1!important;transform:none!important}
+html body #nav .nav-btn:focus-visible{outline:2px solid var(--accent,#0a84ff);outline-offset:-3px}
+html body #nav .nav-btn svg{
+  width:24px!important;height:24px!important;stroke:var(--text2,#8e8e93)!important;fill:none;stroke-width:1.8;
+  transition:stroke .2s,fill .25s,scale .32s var(--ios-bounce,cubic-bezier(.34,1.56,.64,1)),translate .32s var(--ios-bounce,cubic-bezier(.34,1.56,.64,1))!important;
+  pointer-events:none;
+}
+html body #nav .nav-btn .lbl{font-size:10px;font-weight:600;letter-spacing:0;line-height:12px;color:var(--text2,#8e8e93);transition:color .2s;pointer-events:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 1px}
+html body #nav .nav-btn.active svg{stroke:var(--accent,#0a84ff)!important;stroke-width:2;fill:rgba(10,132,255,.2);fill:color-mix(in srgb,var(--accent,#0a84ff) 22%,transparent)}
+html body #nav .nav-btn.active .lbl{color:var(--accent,#0a84ff);font-weight:700}
+html body #nav .nav-badge{top:2px!important;right:auto!important;left:calc(50% + 3px)!important;pointer-events:none;box-shadow:0 0 0 2px rgba(40,40,44,.9)}
+html body.light-mode #nav .nav-badge{box-shadow:0 0 0 2px rgba(255,255,255,.95)}
+
+#nav .ng-pill{
+  position:absolute;top:5px;bottom:5px;left:0;width:0;pointer-events:none;z-index:1;opacity:0;
+  transform:translate3d(0,0,0);will-change:transform;
+  transition:transform .46s cubic-bezier(.3,1.35,.5,1),width .3s ease,opacity .2s;
+}
+#nav .ng-pill::before{
+  content:"";position:absolute;left:0;top:0;right:0;bottom:0;border-radius:27px;
+  background:rgba(10,132,255,.2);background:color-mix(in srgb,var(--accent,#0a84ff) 20%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.07);
+  transition:scale .34s var(--ios-bounce,cubic-bezier(.34,1.56,.64,1)),background-color .2s,box-shadow .25s;
+}
+html body.light-mode #nav .ng-pill::before{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(0,0,0,.03)}
+#nav.ng-ready .ng-pill{opacity:1}
+#nav.ng-nopill:not(.ng-press) .ng-pill{opacity:0}
+#nav.ng-press .ng-pill::before{scale:1.06 1.04}
+#nav.ng-drag .ng-pill{transition:transform .08s linear,width .2s ease,opacity .2s}
+#nav.ng-drag .ng-pill::before{
+  scale:1.12 1.1;
+  background:rgba(255,255,255,.2);background:color-mix(in srgb,var(--accent,#0a84ff) 16%,rgba(255,255,255,.18));
+  box-shadow:0 8px 22px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.24);
+}
+html body.light-mode #nav.ng-drag .ng-pill::before{
+  background:rgba(255,255,255,.75);background:color-mix(in srgb,var(--accent,#007aff) 10%,rgba(255,255,255,.7));
+  box-shadow:0 8px 22px rgba(20,30,60,.2),inset 0 1px 0 rgba(255,255,255,1),inset 0 0 0 1px rgba(255,255,255,.8);
+}
+#nav.ng-drag.ng-cancel .ng-pill::before{scale:1 1}
+#nav.ng-drag .nav-btn:not(.ng-hot) svg{stroke:var(--text2,#8e8e93)!important;fill:none!important}
+#nav.ng-drag .nav-btn:not(.ng-hot) .lbl{color:var(--text2,#8e8e93)!important;font-weight:600!important}
+#nav.ng-drag:not(.ng-cancel) .nav-btn.ng-hot svg{scale:1.16;translate:0 -1px;stroke:var(--accent,#0a84ff)!important}
+#nav.ng-drag:not(.ng-cancel) .nav-btn.ng-hot .lbl{color:var(--accent,#0a84ff)!important;font-weight:700!important}
+#nav.ng-drag.ng-cancel .nav-btn.active svg{stroke:var(--accent,#0a84ff)!important;fill:rgba(10,132,255,.2)!important}
+#nav.ng-drag.ng-cancel .nav-btn.active .lbl{color:var(--accent,#0a84ff)!important;font-weight:700!important}
+
+#nav .ng-tip{
+  position:absolute;bottom:calc(100% + 16px);left:0;padding:7px 15px;border-radius:16px;
+  font-size:13px;font-weight:600;line-height:16px;white-space:nowrap;pointer-events:none;z-index:6;
+  background:var(--text,#fff);color:var(--bg,#000);box-shadow:0 8px 22px rgba(0,0,0,.32);
+  opacity:0;transform:translate3d(calc(var(--tx,0px) - 50%),8px,0) scale(.88);
+  transition:opacity .16s,transform .13s ease-out;
+}
+#nav.ng-tipon .ng-tip{opacity:1;transform:translate3d(calc(var(--tx,0px) - 50%),0,0) scale(1)}
+@media (prefers-reduced-motion:reduce){#nav .ng-pill,#nav .ng-tip{transition-duration:.01s!important}}
+</style>
+
+<script id="ng-glass-nav-js">
+/* NG-GLASS-NAV-1: bosib turib boshqa tugmaga surish (iOS 26 / Telegram), tap, klaviatura, bekor qilish */
+(function(){
+  'use strict';
+  var nav=document.getElementById('nav');
+  if(!nav||nav.__ngGlass) return;
+  nav.__ngGlass=true;
+
+  var pill=nav.querySelector('.ng-pill');
+  if(!pill){pill=document.createElement('span');pill.className='ng-pill';pill.setAttribute('aria-hidden','true');nav.insertBefore(pill,nav.firstChild)}
+  var tip=nav.querySelector('.ng-tip');
+  if(!tip){tip=document.createElement('span');tip.className='ng-tip';tip.setAttribute('aria-hidden','true');nav.appendChild(tip)}
+
+  var st={on:false,pid:null,sx:0,sy:0,moved:false,drag:false,cancel:false,cur:-1,vis:[],rects:[],nr:null,timer:0,placed:false,lastLabel:''};
+
+  function allBtns(){return Array.prototype.slice.call(nav.querySelectorAll('.nav-btn'))}
+  function visBtns(){return allBtns().filter(function(b){return b.offsetWidth>0&&b.offsetHeight>0})}
+  function clamp(v,a,b){return v<a?a:(v>b?b:v)}
+  function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+
+  function setPill(x,w,instant){
+    if(instant){
+      var t=pill.style.transition;
+      pill.style.transition='none';
+      pill.style.width=w+'px';
+      pill.style.transform='translate3d('+x+'px,0,0)';
+      void pill.offsetWidth;
+      pill.style.transition=t||'';
+    }else{
+      pill.style.width=w+'px';
+      pill.style.transform='translate3d('+x+'px,0,0)';
+    }
+  }
+
+  function placeOn(btn,instant){
+    var nr=nav.getBoundingClientRect(),r=btn.getBoundingClientRect();
+    if(!r.width||!nr.width) return false;
+    setPill(r.left-nr.left-nav.clientLeft,r.width,instant||!st.placed);
+    st.placed=true;
+    nav.classList.add('ng-ready');
+    return true;
+  }
+
+  function activeBtn(){
+    var a=null,bs=allBtns();
+    for(var i=0;i<bs.length;i++){ if(bs[i].classList.contains('active')&&bs[i].offsetWidth>0) a=bs[i]; }
+    return a;
+  }
+
+  function sync(){
+    if(st.on) return;
+    var a=activeBtn(),bs=allBtns();
+    for(var i=0;i<bs.length;i++){
+      if(bs[i]===a) bs[i].setAttribute('aria-current','page'); else bs[i].removeAttribute('aria-current');
+      bs[i].classList.remove('ng-hot');
+    }
+    if(!a||!nav.offsetWidth){nav.classList.add('ng-nopill');return}
+    if(placeOn(a)) nav.classList.remove('ng-nopill'); else nav.classList.add('ng-nopill');
+  }
+  var syncQ=0;
+  function schedSync(){ if(syncQ) return; syncQ=requestAnimationFrame(function(){syncQ=0;sync()}) }
+
+  function measure(){
+    st.nr=nav.getBoundingClientRect();
+    st.vis=visBtns();
+    st.rects=st.vis.map(function(b){var r=b.getBoundingClientRect();return {l:r.left,r:r.right,w:r.width}});
+  }
+  function idxAt(x){
+    var R=st.rects,n=R.length;
+    if(!n) return -1;
+    if(x<=R[0].l) return 0;
+    if(x>=R[n-1].r) return n-1;
+    for(var i=0;i<n;i++){ if(x>=R[i].l&&x<R[i].r) return i; }
+    var best=0,bd=1e9;
+    for(var j=0;j<n;j++){var d=Math.abs(x-(R[j].l+R[j].r)/2);if(d<bd){bd=d;best=j}}
+    return best;
+  }
+
+  function showTip(idx){
+    var b=st.vis[idx]; if(!b) return;
+    var l=b.querySelector('.lbl'),txt=l?(l.textContent||'').trim():(b.getAttribute('aria-label')||'');
+    if(txt!==st.lastLabel){tip.textContent=txt;st.lastLabel=txt}
+    var R=st.rects[idx];
+    tip.style.setProperty('--tx',(R.l+R.w/2-st.nr.left-nav.clientLeft)+'px');
+    nav.classList.add('ng-tipon');
+  }
+  function hideTip(){nav.classList.remove('ng-tipon')}
+
+  function setHot(idx){
+    for(var i=0;i<st.vis.length;i++) st.vis[i].classList.toggle('ng-hot',i===idx);
+  }
+
+  function enterDrag(){
+    if(st.drag||!st.on) return;
+    st.drag=true;
+    nav.classList.add('ng-drag');
+    if(!st.cancel){ setHot(st.cur); showTip(st.cur) }
+  }
+
+  function followFinger(x){
+    var R=st.rects; if(!R.length) return;
+    var idx=idxAt(x),w=R[idx].w;
+    var minX=R[0].l-st.nr.left-nav.clientLeft;
+    var maxX=R[R.length-1].r-w-st.nr.left-nav.clientLeft;
+    setPill(clamp(x-w/2-st.nr.left-nav.clientLeft,minX,maxX),w,false);
+    if(idx!==st.cur){ st.cur=idx; setHot(idx); showTip(idx); vib(8) }
+  }
+
+  function setCancel(on){
+    if(on===st.cancel) return;
+    st.cancel=on;
+    nav.classList.toggle('ng-cancel',on);
+    if(on){
+      hideTip(); setHot(-1);
+      var a=activeBtn(); if(a) placeOn(a);
+    }else{
+      setHot(st.cur); showTip(st.cur);
+    }
+  }
+
+  function resetClasses(){
+    clearTimeout(st.timer);
+    nav.classList.remove('ng-press','ng-drag','ng-cancel');
+    hideTip();
+    for(var i=0;i<st.vis.length;i++) st.vis[i].classList.remove('ng-hot');
+  }
+
+  function endGesture(){
+    st.on=false; st.drag=false; st.moved=false; st.cancel=false; st.pid=null;
+    resetClasses();
+  }
+
+  function activate(btn){
+    try{ btn.click() }catch(err){ try{console.error('NG nav',err)}catch(_){} }
+    setTimeout(sync,0);
+  }
+
+  nav.addEventListener('pointerdown',function(e){
+    if(st.on) return;
+    if(e.pointerType==='mouse'&&e.button!==0) return;
+    if(e.isPrimary===false) return;
+    measure();
+    if(!st.vis.length) return;
+    st.on=true; st.pid=e.pointerId; st.sx=e.clientX; st.sy=e.clientY;
+    st.moved=false; st.drag=false; st.cancel=false;
+    st.cur=idxAt(e.clientX);
+    try{nav.setPointerCapture(e.pointerId)}catch(_){}
+    nav.classList.add('ng-press');
+    nav.classList.remove('ng-nopill');
+    var R=st.rects[st.cur];
+    setPill(R.l-st.nr.left-nav.clientLeft,R.w,!st.placed);
+    st.placed=true; nav.classList.add('ng-ready');
+    clearTimeout(st.timer);
+    st.timer=setTimeout(function(){ if(st.on&&!st.cancel) enterDrag() },280);
+    e.preventDefault();
+  },{passive:false});
+
+  nav.addEventListener('pointermove',function(e){
+    if(!st.on||e.pointerId!==st.pid) return;
+    var dx=e.clientX-st.sx,dy=e.clientY-st.sy;
+    if(!st.moved&&(Math.abs(dx)>5||Math.abs(dy)>5)){ st.moved=true; enterDrag() }
+    if(!st.moved) return;
+    var nr=st.nr;
+    var out=e.clientY<nr.top-140||e.clientY>nr.bottom+100;
+    setCancel(out);
+    if(!out) followFinger(e.clientX);
+  });
+
+  nav.addEventListener('pointerup',function(e){
+    if(!st.on||e.pointerId!==st.pid) return;
+    var cancelled=st.cancel,idx=st.moved?idxAt(e.clientX):st.cur,target=st.vis[idx],pid=e.pointerId;
+    if(!cancelled&&target){
+      var R=st.rects[idx];
+      setPill(R.l-st.nr.left-nav.clientLeft,R.w,false);
+    }
+    endGesture();
+    try{nav.releasePointerCapture(pid)}catch(_){}
+    if(!cancelled&&target){ activate(target) } else { sync() }
+  });
+
+  function abort(){
+    if(!st.on) return;
+    var pid=st.pid;
+    endGesture();
+    try{if(pid!==null)nav.releasePointerCapture(pid)}catch(_){}
+    sync();
+  }
+  nav.addEventListener('pointercancel',function(e){ if(st.on&&e.pointerId===st.pid) abort() });
+  nav.addEventListener('lostpointercapture',function(e){ if(st.on&&e.pointerId===st.pid) abort() });
+  window.addEventListener('blur',abort);
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) abort() });
+
+  /* pointer orqali kelgan tabiiy click ni to'xtatamiz (biz o'zimiz chaqiramiz); klaviatura/dasturiy click (detail=0) o'tadi */
+  nav.addEventListener('click',function(e){
+    if(e.detail>0&&e.isTrusted){ e.stopPropagation(); e.preventDefault() }
+  },true);
+  nav.addEventListener('contextmenu',function(e){e.preventDefault()});
+  nav.addEventListener('selectstart',function(e){e.preventDefault()});
+  nav.addEventListener('dragstart',function(e){e.preventDefault()});
+
+  /* holat o'zgarsa (goPage, openGames, til, o'lcham) pill ni yangilaymiz */
+  try{
+    var mo=new MutationObserver(function(){ if(!st.on) schedSync() });
+    allBtns().forEach(function(b){ mo.observe(b,{attributes:true,attributeFilter:['class']}) });
+    var mo2=new MutationObserver(function(){ schedSync() });
+    mo2.observe(nav,{attributes:true,attributeFilter:['style']});
+  }catch(e){}
+  try{ new ResizeObserver(function(){ if(!st.on) schedSync() }).observe(nav) }catch(e){}
+  window.addEventListener('resize',schedSync);
+  window.addEventListener('orientationchange',function(){ setTimeout(schedSync,250) });
+  try{ if(window.visualViewport) window.visualViewport.addEventListener('resize',schedSync) }catch(e){}
+  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(schedSync) }catch(e){}
+  window.addEventListener('load',function(){ setTimeout(schedSync,50) });
+  setTimeout(schedSync,0); setTimeout(schedSync,400); setTimeout(schedSync,1500);
+  sync();
+  window.NG_NAV_SYNC=sync;
 })();
 </script>
 
