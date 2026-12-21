@@ -1,0 +1,229 @@
+<style id="ng-b17-css">
+#ngq-box{margin:8px 0 2px}
+#ngq-box .ngq-add{display:inline-flex;align-items:center;gap:7px;border:1px dashed var(--border,#8884);background:transparent;color:var(--accent,#0a84ff);border-radius:12px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#ngq-box .ngq-add small{font-weight:600;color:var(--text2,#8e8e93)}
+#ngq-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px;-webkit-overflow-scrolling:touch}
+#ngq-strip:empty{display:none}
+.ngq-th{position:relative;flex:0 0 auto;width:66px;height:66px;border-radius:12px;overflow:hidden;background:#0002}
+.ngq-th img{width:100%;height:100%;object-fit:cover;display:block}
+.ngq-th b{position:absolute;left:4px;bottom:3px;font-size:10px;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:0 5px;line-height:15px}
+.ngq-th i{position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:12px;line-height:20px;text-align:center}
+.ngq-hint{font-size:11px;color:var(--text2,#8e8e93);margin-top:5px}
+.ng-car{position:relative;margin:10px 0 2px;border-radius:14px;overflow:hidden;background:rgba(127,127,127,.12);aspect-ratio:1/1;max-height:70vh}
+.ng-car-tr{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+.ng-car-tr::-webkit-scrollbar{display:none}
+.ng-car-s{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center}
+.ng-car-s img{width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.ng-car-c{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;line-height:20px;padding:0 9px;border-radius:12px;pointer-events:none}
+.ng-car-d{position:absolute;left:0;right:0;bottom:7px;display:flex;justify-content:center;gap:5px;pointer-events:none}
+.ng-car-d span{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);box-shadow:0 0 2px rgba(0,0,0,.4)}
+.ng-car-d span.on{background:#fff;transform:scale(1.2)}
+.ng-ov{position:fixed;inset:0;z-index:10050;background:#000;display:none;flex-direction:column;color:#fff;touch-action:none}
+.ng-ov.on{display:flex}
+.ng-ov-top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;font-weight:700}
+.ng-ov-top button,.ng-ov-bot button{border:0;border-radius:18px;padding:9px 15px;font:inherit;font-weight:700;background:rgba(255,255,255,.16);color:#fff;cursor:pointer}
+.ng-ov-top button.p,.ng-ov-bot button.p{background:var(--accent,#0a84ff)}
+.ng-ov-bot{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 12px calc(14px + env(safe-area-inset-bottom,0px))}
+.ng-ov-bot button.on{background:#fff;color:#000}
+#ngq-stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#ngq-wrap{position:relative;line-height:0}
+#ngq-wrap canvas{display:block}
+#ngq-rect{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.6);border:2px solid #fff;box-sizing:border-box;touch-action:none}
+#ngq-rect:before,#ngq-rect:after{content:"";position:absolute;background:rgba(255,255,255,.35)}
+#ngq-rect:before{left:33.3%;right:33.3%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.35);border-right:1px solid rgba(255,255,255,.35);background:none}
+#ngq-rect:after{top:33.3%;bottom:33.3%;left:0;right:0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);background:none}
+#ngq-rect u{position:absolute;width:34px;height:34px;touch-action:none}
+#ngq-rect u:after{content:"";position:absolute;width:18px;height:18px;border:4px solid #fff}
+#ngq-rect u[data-h=tl]{left:-12px;top:-12px}#ngq-rect u[data-h=tl]:after{left:4px;top:4px;border-right:0;border-bottom:0}
+#ngq-rect u[data-h=tr]{right:-12px;top:-12px}#ngq-rect u[data-h=tr]:after{right:4px;top:4px;border-left:0;border-bottom:0}
+#ngq-rect u[data-h=bl]{left:-12px;bottom:-12px}#ngq-rect u[data-h=bl]:after{left:4px;bottom:4px;border-right:0;border-top:0}
+#ngq-rect u[data-h=br]{right:-12px;bottom:-12px}#ngq-rect u[data-h=br]:after{right:4px;bottom:4px;border-left:0;border-top:0}
+#ngqv-tr{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;touch-action:pan-x}
+#ngqv-tr .ng-car-s{background:#000}
+</style>
+<script id="ng-b17">
+/* NG-B17: Savollarga rasm (12 tagacha), ko'p rasmli karusel (1-rasm, qolganlari surib ko'riladi), kesish (crop) */
+(function(){
+  var MAX=12, S={imgs:[],busy:0,pos:{}};
+  function L(u,e,r){ try{ return window.ngL?ngL(u,e,r):u; }catch(x){ return u; } }
+  function $(s,r){ return (r||document).querySelector(s); }
+  function clamp(v,a,b){ return v<a?a:v>b?b:v; }
+
+  /* ---------- rasmni tayyorlash (kichraytirish, jpeg) ---------- */
+  function load(blob){ return new Promise(function(res,rej){ var u=URL.createObjectURL(blob),im=new Image(); im.onload=function(){ URL.revokeObjectURL(u); res(im); }; im.onerror=function(){ URL.revokeObjectURL(u); rej(new Error('img')); }; im.src=u; }); }
+  function toBlob(c,q){ return new Promise(function(res){ c.toBlob(function(b){ res(b); },'image/jpeg',q||.86); }); }
+  function prep(file){
+    return load(file).then(function(im){
+      var w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1600/Math.max(w,h));
+      var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+      var x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+      return toBlob(c,.86);
+    });
+  }
+
+  /* ---------- savol oynasiga rasm tanlash ---------- */
+  function mountPicker(){
+    if($('#ngq-box')) return;
+    var hint=$('#daily-q-hint'); if(!hint||!hint.parentNode) return;
+    var box=document.createElement('div'); box.id='ngq-box'; box.setAttribute('translate','no');
+    box.innerHTML='<button type="button" class="ngq-add"></button><input type="file" accept="image/*" multiple hidden><div id="ngq-strip"></div><div class="ngq-hint"></div>';
+    hint.parentNode.insertBefore(box,hint);
+    var inp=$('input',box);
+    $('.ngq-add',box).onclick=function(){ if(S.busy) return; if(S.imgs.length>=MAX){ notif(L('Ko\u02BBpi bilan 12 ta rasm','Max 12 photos','Максимум 12 фото'),'error'); return; } inp.value=''; inp.click(); };
+    inp.onchange=function(){
+      var fs=[].slice.call(inp.files||[]).filter(function(f){ return /^image\//.test(f.type)||!f.type; });
+      var room=MAX-S.imgs.length; if(fs.length>room){ notif(L('Ko\u02BBpi bilan 12 ta rasm','Max 12 photos','Максимум 12 фото'),'error'); fs=fs.slice(0,room); }
+      var p=Promise.resolve();
+      fs.forEach(function(f){ p=p.then(function(){ return prep(f).then(function(b){ if(b) S.imgs.push({blob:b,url:URL.createObjectURL(b)}); render(); }).catch(function(){}); }); });
+    };
+    render();
+  }
+  function render(){
+    var box=$('#ngq-box'); if(!box) return;
+    $('.ngq-add',box).innerHTML='\uD83D\uDCF7 '+L('Rasm qo\u02BBshish','Add photos','Добавить фото')+' <small>'+S.imgs.length+'/'+MAX+'</small>';
+    $('.ngq-hint',box).textContent=S.imgs.length?L('Rasmni bosing \u2014 kesish (crop). Birinchi rasm asosiy ko\u02BBrinadi.','Tap a photo to crop. The first photo is shown first.','Нажмите на фото, чтобы обрезать. Первое фото показывается первым.'):'';
+    var st=$('#ngq-strip',box); st.innerHTML='';
+    S.imgs.forEach(function(it,i){
+      var d=document.createElement('div'); d.className='ngq-th';
+      d.innerHTML='<img alt=""><b>'+(i+1)+'</b><i>\u2715</i>'; $('img',d).src=it.url;
+      d.onclick=function(e){ if(S.busy) return; if(e.target.tagName==='I'){ URL.revokeObjectURL(it.url); S.imgs.splice(S.imgs.indexOf(it),1); render(); } else crop(it); };
+      st.appendChild(d);
+    });
+  }
+
+  /* ---------- crop ---------- */
+  function crop(it){
+    var ov=document.createElement('div'); ov.className='ng-ov on'; ov.setAttribute('translate','no');
+    ov.innerHTML='<div class="ng-ov-top"><button type="button" class="c"></button><span></span><button type="button" class="p"></button></div><div id="ngq-stage"></div><div class="ng-ov-bot"></div>';
+    document.body.appendChild(ov);
+    $('.c',ov).textContent=L('Bekor','Cancel','Отмена'); $('.p',ov).textContent=L('Tayyor','Done','Готово');
+    $('span',ov).textContent=L('Kesish','Crop','Обрезать');
+    var stage=$('#ngq-stage',ov), src=null, cv=document.createElement('canvas'), W=0,H=0, R={x:0,y:0,w:0,h:0}, ratio=0, wrap, rect;
+    var RT=[[0,'Erkin','Free','Свободно'],[1,'1:1','1:1','1:1'],[4/5,'4:5','4:5','4:5'],[3/4,'3:4','3:4','3:4'],[16/9,'16:9','16:9','16:9']];
+    var bot=$('.ng-ov-bot',ov);
+    RT.forEach(function(r,i){ var b=document.createElement('button'); b.type='button'; b.textContent=i?r[1]:L(r[1],r[2],r[3]); if(i===0) b.className='on'; b.onclick=function(){ ratio=r[0]; [].forEach.call(bot.querySelectorAll('button[data-r]'),function(x){ x.classList.remove('on'); }); b.classList.add('on'); fit(); }; b.setAttribute('data-r','1'); bot.appendChild(b); });
+    var rot=document.createElement('button'); rot.type='button'; rot.textContent='\u21BB 90\u00B0'; bot.appendChild(rot);
+    function close(){ try{ ov.remove(); }catch(e){} }
+    ov.__ngClose=close; $('.c',ov).onclick=close;
+    function show(){
+      stage.innerHTML=''; wrap=document.createElement('div'); wrap.id='ngq-wrap';
+      var sw=stage.clientWidth-16, sh=stage.clientHeight-16, k=Math.min(sw/src.width,sh/src.height,1);
+      cv.width=src.width; cv.height=src.height; cv.getContext('2d').drawImage(src,0,0);
+      W=Math.round(src.width*k); H=Math.round(src.height*k); cv.style.width=W+'px'; cv.style.height=H+'px';
+      wrap.appendChild(cv); rect=document.createElement('div'); rect.id='ngq-rect'; rect.innerHTML='<u data-h="tl"></u><u data-h="tr"></u><u data-h="bl"></u><u data-h="br"></u>'; wrap.appendChild(rect); stage.appendChild(wrap);
+      R={x:0,y:0,w:W,h:H}; fit(); bind();
+    }
+    function fit(){ /* tanlangan nisbatga eng katta kesim (markazda) */
+      if(ratio){ var w=W,h=W/ratio; if(h>H){ h=H; w=H*ratio; } R={x:(W-w)/2,y:(H-h)/2,w:w,h:h}; } else if(R.w<=0){ R={x:0,y:0,w:W,h:H}; }
+      draw();
+    }
+    function draw(){ rect.style.left=R.x+'px'; rect.style.top=R.y+'px'; rect.style.width=R.w+'px'; rect.style.height=R.h+'px'; }
+    function bind(){
+      var mode=null,sx=0,sy=0,o=null;
+      rect.onpointerdown=function(e){ e.preventDefault(); var h=e.target.getAttribute&&e.target.getAttribute('data-h'); mode=h||'move'; sx=e.clientX; sy=e.clientY; o={x:R.x,y:R.y,w:R.w,h:R.h}; try{ rect.setPointerCapture(e.pointerId); }catch(x){} };
+      rect.onpointermove=function(e){
+        if(!mode) return; var dx=e.clientX-sx, dy=e.clientY-sy;
+        if(mode==='move'){ R.x=clamp(o.x+dx,0,W-o.w); R.y=clamp(o.y+dy,0,H-o.h); R.w=o.w; R.h=o.h; }
+        else {
+          var ox=mode.indexOf('l')>=0?o.x+o.w:o.x, oy=mode.indexOf('t')>=0?o.y+o.h:o.y;
+          var px=clamp((mode.indexOf('l')>=0?o.x:o.x+o.w)+dx,0,W), py=clamp((mode.indexOf('t')>=0?o.y:o.y+o.h)+dy,0,H);
+          var dxs=px>=ox?1:-1, dys=py>=oy?1:-1, w=Math.abs(px-ox), h=Math.abs(py-oy);
+          if(ratio){ if(w/ratio>h) h=w/ratio; else w=h*ratio; var mw=dxs>0?W-ox:ox, mh=dys>0?H-oy:oy; if(w>mw){ w=mw; h=w/ratio; } if(h>mh){ h=mh; w=h*ratio; } w=Math.max(w,48); h=w/ratio; }
+          else { w=Math.max(w,48); h=Math.max(h,48); }
+          R.w=w; R.h=h; R.x=dxs>0?ox:ox-w; R.y=dys>0?oy:oy-h; R.x=clamp(R.x,0,W-w); R.y=clamp(R.y,0,H-h);
+        }
+        draw();
+      };
+      rect.onpointerup=rect.onpointercancel=function(){ mode=null; };
+    }
+    rot.onclick=function(){ var c=document.createElement('canvas'); c.width=src.height; c.height=src.width; var x=c.getContext('2d'); x.translate(c.width/2,c.height/2); x.rotate(Math.PI/2); x.drawImage(src,-src.width/2,-src.height/2); src=c; R={x:0,y:0,w:0,h:0}; show(); };
+    $('.p',ov).onclick=function(){
+      var k=src.width/W, c=document.createElement('canvas'); c.width=Math.max(1,Math.round(R.w*k)); c.height=Math.max(1,Math.round(R.h*k));
+      c.getContext('2d').drawImage(src,R.x*k,R.y*k,R.w*k,R.h*k,0,0,c.width,c.height);
+      toBlob(c,.88).then(function(b){ if(b){ URL.revokeObjectURL(it.url); it.blob=b; it.url=URL.createObjectURL(b); render(); } close(); });
+    };
+    load(it.blob).then(function(im){ src=im; setTimeout(show,30); }).catch(close);
+  }
+
+  /* ---------- yuborish: avval rasmlar yuklanadi, so'ng savol ---------- */
+  var po=window.postQuestion;
+  if(typeof po==='function'&&!po._b17){
+    window.postQuestion=async function(){
+      if(!S.imgs.length||S.busy) return po.apply(this,arguments);
+      var ta=$('#ask-text'), btn=$('#ask-modal .btn-main'), old=btn?btn.innerHTML:'', urls=[], n=S.imgs.length;
+      S.busy=1; if(btn) btn.disabled=true;
+      try{
+        for(var i=0;i<n;i++){
+          if(btn) btn.textContent=L('Rasmlar yuklanmoqda ','Uploading photos ','Загрузка фото ')+(i+1)+'/'+n+'\u2026';
+          var u=await uploadToStorage(S.imgs[i].blob,'qi_'+Date.now()+'_'+i+'_'+Math.random().toString(36).slice(2,6),'_image_skip_compress');
+          if(!u) throw new Error('up'); urls.push(u);
+        }
+      }catch(e){ S.busy=0; if(btn){ btn.disabled=false; btn.innerHTML=old; } try{ notif(L('Rasmlar yuborilmadi. Qayta urinib ko\u02BBring','Photos not sent. Try again','Фото не отправлены. Повторите'),'error',4000); }catch(x){} return; }
+      var fs=window.fbSaveQuestion, blank=!ta.value.trim();
+      window.fbSaveQuestion=function(q){ try{ if(q&&q.images===undefined&&/^q_\d+$/.test(String(q.id))&&Date.now()-(+String(q.id).slice(2))<8000){ q.images=urls; if(q.text==='\uD83D\uDCF7'&&blank) q.text=''; } }catch(e){} return fs.apply(this,arguments); };
+      if(blank) ta.value='\uD83D\uDCF7';
+      try{ po.apply(this,arguments); } finally { window.fbSaveQuestion=fs; }
+      S.imgs.forEach(function(it){ try{ URL.revokeObjectURL(it.url); }catch(e){} }); S.imgs=[]; S.busy=0; render();
+      if(btn){ btn.disabled=false; btn.innerHTML=old; }
+    };
+    window.postQuestion._b17=1;
+  }
+  var oa=window.openAskModal;
+  if(typeof oa==='function'&&!oa._b17){ window.openAskModal=function(){ var r=oa.apply(this,arguments); try{ mountPicker(); render(); }catch(e){} return r; }; window.openAskModal._b17=1; }
+  mountPicker();
+
+  /* ---------- karusel ---------- */
+  function thumb(u){ return /\/image\/upload\//.test(u)?u.replace('/image/upload/','/image/upload/w_900,c_limit,q_auto,f_auto/'):u; }
+  function build(q){
+    var imgs=q.images, n=imgs.length, w=document.createElement('div'); w.className='ng-car'; w.setAttribute('translate','no');
+    var tr=document.createElement('div'); tr.className='ng-car-tr'; w.appendChild(tr);
+    imgs.forEach(function(u,i){
+      var s=document.createElement('div'); s.className='ng-car-s'; var im=new Image(); im.alt=''; im.draggable=false; im.decoding='async'; im.loading=i<2?'eager':'lazy';
+      var fb=0; im.onerror=function(){ if(!fb){ fb=1; im.src=u; } };
+      if(i===0) im.onload=function(){ try{ w.style.aspectRatio=clamp(im.naturalWidth/im.naturalHeight,.75,1.5); }catch(e){} };
+      im.src=thumb(u); im.onclick=function(e){ e.stopPropagation(); viewer(imgs,i); };
+      s.appendChild(im); tr.appendChild(s);
+    });
+    if(n>1){
+      var c=document.createElement('div'); c.className='ng-car-c'; c.textContent='1 / '+n; w.appendChild(c);
+      var d=document.createElement('div'); d.className='ng-car-d'; for(var k=0;k<n;k++) d.appendChild(document.createElement('span')); w.appendChild(d);
+      var q0=0, tick=0; function upd(){ tick=0; var i=clamp(Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth)),0,n-1); if(i===q0&&d.children[i].className==='on') return; q0=i; S.pos[q.id]=i; c.textContent=(i+1)+' / '+n; [].forEach.call(d.children,function(x,j){ x.className=j===i?'on':''; }); }
+      tr.addEventListener('scroll',function(){ if(!tick) tick=requestAnimationFrame(upd); },{passive:true});
+      d.children[0].className='on';
+      var p=S.pos[q.id]; if(p>0) requestAnimationFrame(function(){ tr.scrollLeft=p*tr.clientWidth; upd(); });
+    }
+    return w;
+  }
+  function viewer(imgs,start){
+    var ov=document.createElement('div'); ov.className='ng-ov on'; ov.setAttribute('translate','no');
+    ov.innerHTML='<div class="ng-ov-top"><span></span><button type="button">\u2715</button></div><div id="ngqv-tr"></div>';
+    document.body.appendChild(ov);
+    var tr=$('#ngqv-tr',ov), cnt=$('span',ov), n=imgs.length;
+    imgs.forEach(function(u,i){ var s=document.createElement('div'); s.className='ng-car-s'; var im=new Image(); im.alt=''; im.draggable=false; im.loading=Math.abs(i-start)<2?'eager':'lazy'; im.src=u; s.appendChild(im); tr.appendChild(s); });
+    function upd(){ cnt.textContent=(clamp(Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth)),0,n-1)+1)+' / '+n; }
+    tr.addEventListener('scroll',upd,{passive:true});
+    function close(){ try{ ov.remove(); }catch(e){} }
+    ov.__ngClose=close; $('button',ov).onclick=close;
+    requestAnimationFrame(function(){ tr.scrollLeft=start*tr.clientWidth; upd(); });
+  }
+  function decorList(){
+    try{ [].forEach.call(document.querySelectorAll('.q-card[data-qid]'),function(card){
+      if(card.querySelector('.ng-car')) return;
+      var q=(DB.questions||[]).find(function(x){ return x.id===card.getAttribute('data-qid'); });
+      if(!q||!q.images||!q.images.length) return;
+      var f=card.querySelector('.q-footer'); if(f) card.insertBefore(build(q),f);
+    }); }catch(e){}
+  }
+  function decorAns(){
+    try{
+      var card=document.querySelector('.ans-q-card'); if(!card||card.querySelector('.ng-car')) return;
+      var q=(DB.questions||[]).find(function(x){ return x.id===currentQId; }); if(!q||!q.images||!q.images.length) return;
+      var t=card.children[1]; if(t&&t.nextSibling) card.insertBefore(build(q),t.nextSibling); else card.appendChild(build(q));
+    }catch(e){}
+  }
+  function wrap(name,fn){ var f=window[name]; if(typeof f!=='function'||f._b17) return; var w=function(){ var r=f.apply(this,arguments); try{ fn(); }catch(e){} return r; }; w._b17=1; window[name]=w; }
+  wrap('renderQuestions',decorList);
+  wrap('openAnswerPage',decorAns);
+  setTimeout(decorList,800); setTimeout(decorList,3000);
+})();
+</script>
