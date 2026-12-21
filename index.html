@@ -27959,9 +27959,9 @@ html body.light-mode #nav.ng-drag .ng-pill::before{
 </script>
 
 <style id="ng-glass-set">
-#settings-modal{--a:#c6f23a;--t:#f6f4ef;--m:rgba(246,244,239,.55);--g:rgba(34,32,30,.56);--l:rgba(255,255,255,.14);--p:rgba(255,255,255,.14);align-items:stretch!important;justify-content:flex-start!important;background:rgba(0,0,0,.22)!important;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))!important}
-body.light-mode #settings-modal{--t:#17181a;--m:rgba(23,24,26,.55);--g:rgba(255,255,255,.62);--l:rgba(255,255,255,.75);--p:rgba(255,255,255,.75)}
-#settings-modal .modal-box{position:relative;isolation:isolate;display:flex;flex-direction:column;width:min(304px,86vw)!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;padding:14px 10px!important;overflow:hidden!important;color:var(--t);background:var(--g)!important;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--l)!important;border-radius:28px!important;box-shadow:inset 0 1px 0 var(--l),0 24px 60px rgba(0,0,0,.4)!important;animation:ngsIn .5s cubic-bezier(.2,1.15,.35,1)!important;transition:width .42s cubic-bezier(.3,1.2,.4,1)}
+#settings-modal{--a:#c6f23a;--t:#f6f4ef;--m:rgba(246,244,239,.55);--g:rgba(30,30,32,.82);--l:rgba(255,255,255,.14);--p:rgba(255,255,255,.14);align-items:stretch!important;justify-content:flex-end!important;background:rgba(0,0,0,.34)!important;-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))!important}
+body.light-mode #settings-modal{--t:#17181a;--m:rgba(23,24,26,.55);--g:rgba(255,255,255,.84);--l:rgba(255,255,255,.75);--p:rgba(255,255,255,.75)}
+#settings-modal .modal-box{position:relative;isolation:isolate;display:flex;flex-direction:column;width:min(304px,86vw)!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;padding:14px 10px!important;overflow:hidden!important;color:var(--t);background:var(--g)!important;border:1px solid var(--l)!important;border-radius:28px!important;box-shadow:inset 0 1px 0 var(--l),0 24px 60px rgba(0,0,0,.4)!important;animation:ngsIn .5s cubic-bezier(.2,1.15,.35,1)!important;transition:width .42s cubic-bezier(.3,1.2,.4,1)}
 #settings-modal .modal-box::before{content:"";position:absolute;z-index:-1;left:42%;top:26%;width:120px;height:240px;margin:0;border-radius:0;background:#c6f23a;clip-path:polygon(62% 0,8% 58%,44% 58%,30% 100%,94% 38%,56% 38%);opacity:.26;animation:ngsFloat 5s ease-in-out 4 alternate}
 #settings-modal .modal-title{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:16px;color:var(--t)}
 #settings-modal .modal-title>svg{display:none!important}
@@ -28004,12 +28004,12 @@ body.light-mode #settings-modal .theme-switch-knob{transform:none!important}
 #settings-modal .ngs-rail .ngs-col{transform:rotate(180deg)}
 #settings-modal .ngs-rail .setting-row{justify-content:center;padding:4px 0}
 #settings-modal .ngs-rail .ngs-tree{margin:0;padding:0;border:0}
-#settings-modal .ngs-tip{position:fixed;left:84px;z-index:5;padding:6px 11px;border-radius:10px;background:rgba(245,245,245,.92);color:#17181a;font-size:12px;pointer-events:none;animation:ngsRow .2s}
+#settings-modal .ngs-tip{position:fixed;right:84px;z-index:5;padding:6px 11px;border-radius:10px;background:rgba(245,245,245,.92);color:#17181a;font-size:12px;pointer-events:none;animation:ngsRow .2s}
 #settings-modal .ngs-s .ngs-tree{grid-template-rows:1fr}
-#settings-modal .modal-box.ngs-lite{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html.lite #settings-modal{-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important}
 #settings-modal .modal-box.ngs-out{animation:ngsOut .2s ease-in forwards!important}
-@keyframes ngsOut{to{transform:translateX(-110%);opacity:0}}
-@keyframes ngsIn{from{transform:translateX(-110%) scale(.94);opacity:0}}
+@keyframes ngsOut{to{transform:translateX(110%);opacity:0}}
+@keyframes ngsIn{from{transform:translateX(110%) scale(.94);opacity:0}}
 @keyframes ngsRow{from{opacity:0;transform:translateX(-14px);}}
 @keyframes ngsView{from{opacity:0;transform:translateX(28px);}}
 @keyframes ngsFloat{to{transform:translateY(46px) rotate(8deg)}}
@@ -28027,7 +28027,7 @@ var q=el('input','ngs-q'),sc=el('div','ngs-sc'),pill=el('div','ngs-pill'),main=e
 var look=nav('M12 3a9 9 0 100 18c2 0 2-1.5 1.5-2.5S14 16 16 16h2a3 3 0 003-3c0-6-4-10-9-10z',3,'›'),sec=nav('M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',4,'›'),back=nav('M15 18l-6-6 6-6',6,'');
 var me=el('button','ngs-me');me.type='button';me.onclick=function(){showEditModal()};
 tree.appendChild(tin);sub.append(back,sl);main.append(head(0),g1,look,tree,head(1),sec,g2,head(2),g3);sc.append(pill,main,sub);C.append(q,sc,me);
-var col=el('button','ngs-col','‹');col.type='button';
+var col=el('button','ngs-col','›');col.type='button';
 T.insertBefore(el('span','ngs-logo','N'),T.firstChild);T.insertBefore(col,T.querySelector('.modal-close'));
 function place(r){
  var k=(r.getAttribute('onclick')||'')+' '+r.id,to;
@@ -28068,13 +28068,12 @@ M.addEventListener('click',function(e){if(e.target===M)close()});
 T.querySelector('.modal-close').onclick=close;
 var x=0,y=0;
 B.addEventListener('touchstart',function(e){x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});
-B.addEventListener('touchend',function(e){var t=e.changedTouches[0];if(t.clientX-x<-70&&Math.abs(t.clientY-y)<50)close()},{passive:true});
+B.addEventListener('touchend',function(e){var t=e.changedTouches[0];if(t.clientX-x>70&&Math.abs(t.clientY-y)<50){if(!sub.hidden&&!q.value)view(false);else close()}},{passive:true});
 C.addEventListener('click',function(e){var row=e.target.closest('#theme-setting-row');if(row&&!e.target.closest('.theme-toggle-btn'))row.querySelector('.theme-toggle-btn').click()});
 var goBack=window.iosGoBack;
 if(goBack)window.iosGoBack=function(){
  if(M.classList.contains('open')&&!sub.hidden){if(q.value){q.value='';filter()}else view(false);return true}
  return goBack.apply(this,arguments)};
-if((navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4)B.classList.add('ngs-lite');
 var was=false;
 new MutationObserver(function(){var o=M.classList.contains('open');if(!o){clearTimeout(closing);closing=0;B.classList.remove('ngs-out')}if(o&&!was){sort();q.value='';B.classList.remove('ngs-rail');look.classList.remove('ngs-open');filter();fill()}was=o}).observe(M,{attributes:true,attributeFilter:['class']});
 var due=0;new MutationObserver(function(){if(!due)due=requestAnimationFrame(function(){due=0;sort()})}).observe(B,{childList:true,subtree:true});
