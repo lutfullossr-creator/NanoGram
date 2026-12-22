@@ -28049,7 +28049,7 @@ function place(r){
  var k=(r.getAttribute('onclick')||'')+' '+r.id,to;
  if(r===look||r===sec||r===back||r===find)return;
  if(r.id==='theme-setting-row'){if(r.nextElementSibling!==me)C.insertBefore(r,me);return}
- to=/ng-wp-row|ng-icn-row/.test(k)?tin:/showChangePass|showChangeEmail|showDeleteAccount/.test(k)?sl:/showLangModal|showEditModal|triggerPhotoUpload/.test(k)?g1:/openAdminProfile|EdiStore/.test(k)?g2:g3;
+ to=/ng-wp-row|ng-icn-row/.test(k)?tin:/showChangePass|showChangeEmail|showDeleteAccount/.test(k)?sl:/showLangModal|showEditModal|triggerPhotoUpload/.test(k)?g1:/openAdminProfile|EdiStore|ng-dev-row/.test(k)?g2:g3;
  if(r.parentNode!==to)to.appendChild(r);
 }
 function sort(){B.querySelectorAll('.setting-row').forEach(place);look.hidden=!tin.children.length}
@@ -28192,5 +28192,214 @@ sort();view(false);fill();
 })();
 </script>
 
+<style id="ng-glass-child">
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd){--gg:rgba(30,30,32,.86);--gl:rgba(255,255,255,.14);--gp:rgba(255,255,255,.1);--gt:#f6f4ef;--gm:rgba(246,244,239,.55);align-items:stretch!important;justify-content:flex-end!important;background:rgba(0,0,0,.34)!important;-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box}
+html.lite :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd){-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important}
+body.light-mode :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd){--gg:rgba(255,255,255,.88);--gl:rgba(255,255,255,.75);--gp:rgba(120,120,128,.14);--gt:#17181a;--gm:rgba(23,24,26,.55)}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh){width:min(304px,86vw)!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;box-sizing:border-box;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;padding:14px 10px!important;border-radius:28px!important;border:1px solid var(--gl)!important;background:var(--gg)!important;color:var(--gt)!important;box-shadow:0 24px 60px rgba(0,0,0,.4)!important;animation:ngsIn .42s cubic-bezier(.2,1.12,.35,1)!important}
+#lang-modal>.modal-box{overflow:hidden!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh)::before,:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(.gr,.es-g){display:none!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(.modal-title,h3,h2,.es-h){color:var(--gt)!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(label,.inp-hint,small){color:var(--gm)!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select){background:var(--gp)!important;border:1px solid var(--gl)!important;border-radius:14px!important;color:var(--gt)!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(input,textarea):focus{border-color:#c6f23a!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd):not(#delete-account-modal) .btn-main{background:#c6f23a!important;color:#14180a!important;border-radius:16px!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(.hr,.x,.es-card,.es-x,.t){background-color:var(--gp)!important;color:var(--gt)!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) .es-card{border:1px solid var(--gl)!important;box-shadow:none!important}
+#lang-list .lang-opt-btn{background:var(--gp)!important;border:1px solid var(--gl)!important;border-radius:15px!important;color:var(--gt)!important}
+#lang-list .lang-opt-btn[aria-pressed=true]{border-color:#c6f23a!important}
+#lang-list .lang-check{color:#c6f23a}
+#ng-edit-photo,#ng-push-row{background:var(--gp)!important;border:1px solid var(--gl);border-radius:16px!important}
+#ng-edit-photo .ngep-av{background:#c6f23a!important;color:#14180a!important}
+#ng-edit-photo .ngep-t{color:var(--gt)!important}
+#ng-push-row button{background:rgba(198,242,58,.2)!important;color:var(--gt)!important;border-radius:12px!important}
+#ng-push-row svg{color:#c6f23a}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-devices) .modal-title{justify-content:flex-start!important;gap:6px;margin-bottom:12px}
+.ngs-bk{flex:none;width:32px!important;height:32px!important;border:0;border-radius:50%!important;background:var(--gp)!important;color:var(--gt)!important;font-size:20px!important;display:grid!important;place-items:center;margin-right:8px;padding:0!important;line-height:1}
+html:not(.ngs-swap) .ngs-bk{display:none!important}
+html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(.modal-close:not(.ngs-bk),[data-a="x"]:not(.ngs-bk),.es-x){display:none!important}
+html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd),html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh),html.ngs-back #settings-modal,html.ngs-back #settings-modal .modal-box{animation:none!important;transition:none!important}
+html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh)>*{animation:ngsSub .34s ease backwards}
+html.ngs-swap .es-bd{opacity:1!important}
+html.ngs-back #settings-modal .card{animation:ngsSubL .34s ease backwards}
+html.ngs-back #settings-modal .setting-row{animation:none}
+.ngs-gone{display:none!important}
+:is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>.ngs-out{animation:ngsOut .2s ease-in forwards!important}
+@keyframes ngsSubL{from{opacity:0;transform:translateX(-28px);filter:blur(8px)}}
+</style>
+<script id="ng-glass-child-js">(function(){
+var W=':is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)',R=document.documentElement,from=false,pass=false,S=document.getElementById('settings-modal');
+function isOpen(w){return w.isConnected&&w.classList.contains(w.classList.contains('es-bd')?'in':'open')}
+function top_(){return [].filter.call(document.querySelectorAll(W),isOpen).pop()}
+function swap(on){from=on;R.classList.toggle('ngs-swap',on)}
+function inject(){if(!from)return;document.querySelectorAll(W).forEach(function(w){
+ if(!isOpen(w))return;var h=w.querySelector('.modal-title,h3,.es-h');
+ if(!h||h.querySelector('.ngs-bk,[data-a="b"]'))return;
+ var x=h.querySelector('.modal-close,[data-a="x"],.es-x');if(!x)return;
+ var b=document.createElement('button');b.type='button';b.className='ngs-bk modal-close x';b.textContent='‹';b.onclick=function(){x.click()};h.insertBefore(b,h.firstChild)})}
+function later(){[40,160,420].forEach(function(t){setTimeout(inject,t)})}
+function toSettings(w){
+ R.classList.add('ngs-back');setTimeout(function(){R.classList.remove('ngs-back')},500);
+ if(w.classList.contains('es-bd'))w.classList.add('ngs-gone');
+ if(w.id==='ng-wps'&&window.__ngIcon){__ngIcon.open();later();return}
+ swap(false);if(!S.classList.contains('open'))showSettings()}
+function out(w,act){
+ if(from){pass=true;act();pass=false;if(!isOpen(w))toSettings(w);return}
+ var box=w.firstElementChild;if(!box||box.classList.contains('ngs-out'))return;box.classList.add('ngs-out');
+ setTimeout(function(){pass=true;act();pass=false;box.classList.remove('ngs-out')},200)}
+function closer(w){if(w.matches('#ng-icn,#ng-wps,#ng-devices,.es-bd')){(w.querySelector('[data-a="b"]')||w.querySelector('[data-a="x"],.es-x')).click()}else closeModal(w.id)}
+document.addEventListener('click',function(e){
+ if(pass)return;var t=e.target;
+ if(S.contains(t)){if(t.closest('.setting-row,.ngs-me')){swap(true);later();}return}
+ var w=t.closest(W);if(!w){if(!top_())swap(false);return}
+ later();
+ var btn=t===w?w:t.closest('.modal-close,[data-a="x"],.es-x');
+ if(!btn)return;e.preventDefault();e.stopImmediatePropagation();out(w,function(){btn.click()});
+},true);
+document.addEventListener('click',function(e){
+ if(!S.contains(e.target)||!e.target.closest('.setting-row,.ngs-me'))return;
+ queueMicrotask(function(){if((top_()||document.querySelector('.es-bd:not(.ngs-gone)'))&&S.classList.contains('open'))closeModal('settings-modal')})
+});
+var x0,y0,sw;
+document.addEventListener('touchstart',function(e){var t=e.touches[0];x0=t.clientX;y0=t.clientY;sw=e.touches.length===1&&!e.target.closest('input,textarea,select,canvas')&&e.target.closest(W)},{passive:true,capture:true});
+document.addEventListener('touchend',function(e){
+ var w=sw,t=e.changedTouches[0];sw=null;if(!w||t.clientX-x0<80||Math.abs(t.clientY-y0)>50)return;
+ e.stopPropagation();out(w,function(){closer(w)});
+},{passive:true,capture:true});
+var og=window.iosGoBack;
+if(og)window.iosGoBack=function(){var w=top_(),r=og.apply(this,arguments);if(w&&from&&!isOpen(w))toSettings(w);return r};
+/* profil tahriri */
+try{for(var l in LANGS)for(var k in LANGS[l])if(LANGS[l][k]==='')LANGS[l][k]='\u200b'}catch(e){}
+var TR={'Haqiqiy sinov':{ru:'Проверить',en:'Test now'},'Ruxsat berish':{ru:'Разрешить',en:'Allow'}};
+var oe=window.showEditModal;
+if(oe)window.showEditModal=function(){var r=oe.apply(this,arguments);
+ try{var a=document.getElementById('ngep-av');if(a&&DB.currentUser)a.innerHTML=avaHtml(DB.currentUser,52,22)}catch(e){}
+ [60,500].forEach(function(d){setTimeout(function(){var L=typeof currentLang!=='undefined'&&currentLang;document.querySelectorAll('#ng-push-row button').forEach(function(b){var m=TR[b.textContent.trim()];if(m&&m[L])b.textContent=m[L]})},d)});
+ return r};
+})();</script>
+<style id="ng-dev-css">
+#ng-devices .ngd-h{font-size:11px;color:var(--gm);margin:16px 8px 6px;text-transform:uppercase}
+#ng-devices .ngd-c{background:var(--gp);border:1px solid var(--gl);border-radius:16px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+#ng-devices .ngd-top{display:flex;gap:10px;align-items:center}
+#ng-devices .ngd-ic{flex:none;width:36px;height:36px;border-radius:12px;background:#c6f23a;color:#14180a;display:grid;place-items:center;font-size:18px}
+#ng-devices .ngd-t{min-width:0;font-size:12px;color:var(--gm);line-height:1.45;overflow-wrap:anywhere}
+#ng-devices .ngd-t b{display:block;font-size:14px;color:var(--gt)}
+#ng-devices .ngd-d{display:none;margin-top:10px;border-top:1px solid var(--gl);padding-top:8px;font-size:12px}
+#ng-devices .ngd-c.open .ngd-d{display:block}
+#ng-devices .ngd-d p{display:flex;justify-content:space-between;gap:10px;margin:6px 0}
+#ng-devices .ngd-d p span:first-child{color:var(--gm)}#ng-devices .ngd-d p span:last-child{text-align:right;overflow-wrap:anywhere}
+#ng-devices .ngd-b{width:100%;border:0;border-radius:14px;padding:11px;margin-top:6px;font:inherit;font-size:13px;font-weight:700;background:var(--gp);color:var(--gt)}
+#ng-devices .ngd-red{background:rgba(255,59,48,.14);color:#ff453a}
+#ng-devices .ngd-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#ng-devices .ngd-chips .ngd-b{margin:0;padding:8px 0;font-size:12px}
+#ng-devices .ngd-chips .on{background:#c6f23a;color:#14180a}
+</style>
+<script id="ng-dev-js">(function(){
+var T={uz:{t:'Qurilmalar',me:'Bu qurilma',oth:'Faol qurilmalar',none:'Boshqa qurilma ulanmagan',all:'Boshqa barchasidan chiqish',allq:'Boshqa barcha qurilmalar hisobdan chiqarilsinmi?',one:'Shu qurilmani chiqarish',oneq:'Bu qurilma hisobdan chiqarilsinmi?',on:'onlayn',ip:'IP manzil',loc:'Joylashuv',app:'Ilova',os:'Tizim',first:'Birinchi kirish',last:'Oxirgi faollik',ttl:'Faol bo‘lmasa avtomatik chiqarish',d:['1 hafta','1 oy','3 oy','6 oy'],note:'Joylashuv IP bo‘yicha, taxminiy. Notanish qurilmani ko‘rsangiz, chiqarib yuboring va parolni o‘zgartiring.',pw:'Parolni o‘zgartirish',neu:'Hisobingizga yangi qurilmadan kirildi: ',kick:'Bu qurilma boshqa qurilmadan hisobdan chiqarildi',load:'Yuklanmoqda…',err:'Qurilmalar ro‘yxati ochilmadi. Firebase Rules’da tx_sessions ruxsatini tekshiring.',unk:'Aniqlanmadi'},
+ru:{t:'Устройства',me:'Это устройство',oth:'Активные устройства',none:'Других устройств нет',all:'Завершить все другие сеансы',allq:'Выйти на всех других устройствах?',one:'Завершить сеанс',oneq:'Выйти на этом устройстве?',on:'в сети',ip:'IP-адрес',loc:'Местоположение',app:'Приложение',os:'Система',first:'Первый вход',last:'Активность',ttl:'Завершать неактивные сеансы через',d:['1 нед','1 мес','3 мес','6 мес'],note:'Местоположение определяется по IP и примерное. Незнакомое устройство отключите и смените пароль.',pw:'Сменить пароль',neu:'Вход в аккаунт с нового устройства: ',kick:'Сеанс на этом устройстве завершён с другого устройства',load:'Загрузка…',err:'Не удалось открыть список. Проверьте доступ к tx_sessions в правилах Firebase.',unk:'Неизвестно'},
+en:{t:'Devices',me:'This device',oth:'Active devices',none:'No other devices',all:'Terminate all other sessions',allq:'Log out all other devices?',one:'Terminate session',oneq:'Log out this device?',on:'online',ip:'IP address',loc:'Location',app:'App',os:'System',first:'First login',last:'Last active',ttl:'Auto-terminate inactive sessions',d:['1 week','1 month','3 months','6 months'],note:'Location is approximate, based on IP. If you see an unknown device, terminate it and change your password.',pw:'Change password',neu:'New login to your account: ',kick:'This device was logged out from another device',load:'Loading…',err:'Could not load devices. Check the tx_sessions rule in Firebase.',unk:'Unknown'}};
+function L(){return T[typeof currentLang!=='undefined'&&currentLang]||T.uz}
+var LS=localStorage,DAYS=[7,30,90,180],uid=null,root=null,me=null,data=null,ttl=180,fail=false,open='',stopped=false,beat,conn,hooked=false,model='';
+var id=LS.getItem('ngDeviceId');if(!id){id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);LS.setItem('ngDeviceId',id)}
+function TS(){try{return firebase.database.ServerValue.TIMESTAMP}catch(e){return Date.now()}}
+function say(m,type){try{notif(m,type,7000)}catch(e){}}
+function info(){
+ var u=navigator.userAgent,a=(u.match(/Android ([\d.]+)/)||[])[1],m=model||(u.match(/Android [\d.]+; ([^;)]+?)(?: Build|\)|; wv)/)||[])[1],v='';
+ if(m==='K')m='';
+ var os=a?'Android '+a:/iPhone|iPad/.test(u)?'iOS':/Windows/.test(u)?'Windows':/Mac/.test(u)?'macOS':'Linux';
+ try{v=window.NGNative&&NGNative.appVersion&&NGNative.appVersion()||''}catch(e){}
+ var br=/Edg\//.test(u)?'Edge':/Firefox/.test(u)?'Firefox':/Chrome/.test(u)?'Chrome':'Safari';
+ return {name:m||(a?'Android':os),os:os,app:window.NGNative||/; wv\)/.test(u)?'NanoGram APK '+v:'NanoGram Web · '+br,mob:/Android|iPhone|iPad/.test(u)}}
+function get(url,text){var c=new AbortController(),t=setTimeout(function(){c.abort()},6000);return fetch(url,{signal:c.signal}).then(function(r){clearTimeout(t);return text?r.text():r.json()})}
+function geo(max){
+ var g;try{g=JSON.parse(LS.getItem('ngGeo'))}catch(e){}
+ if(g&&Date.now()-g.t<max)return Promise.resolve(g);
+ function save(o){o.t=Date.now();LS.setItem('ngGeo',JSON.stringify(o));return o}
+ return get('https://ipwho.is/?fields=success,ip,city,country').then(function(j){if(!j.success)throw 0;return save({ip:j.ip,city:j.city||'',country:j.country||''})})
+ .catch(function(){return get('https://www.cloudflare.com/cdn-cgi/trace',true).then(function(s){return save({ip:(s.match(/ip=(.*)/)||[])[1]||'',city:'',country:(s.match(/loc=(.*)/)||[])[1]||''})})})
+ .catch(function(){return g||null})}
+function where(max){geo(max).then(function(g){if(g&&me&&!stopped)me.update({ip:g.ip,city:g.city,country:g.country})})}
+function dropPush(k){if(k&&uid)try{fbDB.ref('tx_fcm/'+uid+'/'+k).remove().catch(function(){})}catch(e){}}
+function pushKey(){
+ var t='';try{t=window.NGNative&&NGNative.getToken&&NGNative.getToken()||''}catch(e){}
+ if(t)return Promise.resolve(t.slice(-40).replace(/[.#$\[\]\/]/g,'_'));
+ return fbDB.ref('tx_fcm/'+uid).once('value').then(function(s){var v=s.val()||{},ua=navigator.userAgent.slice(0,80);return Object.keys(v).filter(function(k){return v[k].ua===ua})[0]||''})}
+function savePush(){if(me&&!stopped)pushKey().then(function(k){if(k&&me&&!stopped&&(!data||!data[id]||data[id].fcm!==k)){LS.setItem('ngFcmKey',k);me.update({fcm:k})}}).catch(function(){})}
+function touch(){if(me&&!stopped&&!document.hidden){me.update({on:true,last:TS()});savePush()}}
+function detach(){clearInterval(beat);if(conn)conn.off('value');if(me){me.onDisconnect().cancel();me.off('value')}if(root)root.off('value')}
+function kick(){
+ if(stopped)return;stopped=true;detach();dropPush(LS.getItem('ngFcmKey'));LS.setItem('ngKicked','1');var done=false;
+ function out(){if(done)return;done=true;try{stopGlobalInboxListener()}catch(e){}try{fbAuth.signOut()}catch(e){}try{DB.currentUser=null}catch(e){}LS.removeItem('nanogramDB');location.reload()}
+ me.remove().then(out,out);setTimeout(out,2000)}
+function seen(list){
+ var k='ngSeen_'+uid,old=null;try{old=JSON.parse(LS.getItem(k))}catch(e){}
+ var now=Object.keys(list).filter(function(x){return list[x].created&&!list[x].revoked});
+ if(old)now.forEach(function(x){if(x!==id&&old.indexOf(x)<0)say(L().neu+list[x].name+(list[x].city?', '+list[x].city:''),'error')});
+ LS.setItem(k,JSON.stringify((old||[]).concat(now.filter(function(x){return !old||old.indexOf(x)<0})).slice(-60)))}
+function start(u){
+ uid=u.uid;stopped=false;fail=false;data=null;
+ var base=fbDB.ref('tx_sessions/'+uid);root=base;me=fbDB.ref('tx_sessions/'+uid+'/d/'+id);
+ me.once('value').then(function(s){
+  var v=s.val();if(v&&v.revoked)return kick();
+  var i=info();i.on=true;i.last=TS();if(!v||!v.created)i.created=TS();
+  return me.update(i).then(function(){
+   where(36e5);
+   me.on('value',function(s){var v=s.val();if(v&&v.revoked)kick()});
+   conn=fbDB.ref('.info/connected');conn.on('value',function(s){if(s.val()&&!stopped){me.onDisconnect().update({on:false,last:TS()});touch()}});
+   beat=setInterval(touch,24e4);setTimeout(savePush,8000);
+   root.on('value',function(s){var v=s.val()||{};data=v.d||{};ttl=v.ttl||180;
+    Object.keys(data).forEach(function(k){var x=data[k];if(k!==id&&!x.revoked&&!x.on&&x.last&&Date.now()-x.last>ttl*864e5){dropPush(x.fcm);fbDB.ref('tx_sessions/'+uid+'/d/'+k).update({revoked:TS()})}});
+    seen(data);badge();render()},denied)
+  })
+ }).catch(denied)}
+function denied(){fail=true;render()}
+function others(){return Object.keys(data||{}).filter(function(k){return k!==id&&data[k].created&&!data[k].revoked}).sort(function(a,b){return (data[b].last||0)-(data[a].last||0)})}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function when(t){return t?new Date(t).toLocaleString([], {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):L().unk}
+function revoke(k){dropPush(data&&data[k]&&data[k].fcm);fbDB.ref('tx_sessions/'+uid+'/d/'+k).update({revoked:TS()}).catch(denied)}
+function btn(t,c,f){var b=el('button','ngd-b '+c,t);b.type='button';b.onclick=function(e){e.stopPropagation();f()};return b}
+function card(k,mine){
+ var x=data[k],w=L(),c=el('div','ngd-c'+(open===k?' open':'')),top=el('div','ngd-top'),t=el('div','ngd-t'),d=el('div','ngd-d'),place=[x.city,x.country].filter(Boolean).join(', ')||w.unk;
+ t.append(el('b','',x.name),el('div','',x.app),el('div','',place+' · '+(mine||x.on?w.on:when(x.last))));
+ top.append(el('div','ngd-ic',x.mob?'📱':'💻'),t);
+ [[w.ip,x.ip||w.unk],[w.loc,place],[w.app,x.app],[w.os,x.os],[w.first,when(x.created)],[w.last,mine?w.on:when(x.last)]].forEach(function(r){var p=el('p');p.append(el('span','',r[0]),el('span','',r[1]));d.appendChild(p)});
+ if(!mine)d.appendChild(btn(w.one,'ngd-red',function(){if(confirm(w.oneq))revoke(k)}));
+ c.append(top,d);c.onclick=function(){open=open===k?'':k;render()};return c}
+var ov=el('div','modal-overlay');ov.id='ng-devices';
+ov.innerHTML='<div class="modal-box"><div class="modal-title"><span style="flex:1"></span><button type="button" class="modal-close" onclick="closeModal(\'ng-devices\')">×</button></div><div id="ngd-body"></div></div>';
+document.body.appendChild(ov);
+function render(){
+ var w=L(),b=ov.querySelector('#ngd-body');ov.querySelector('.modal-title span').textContent=w.t;
+ if(!ov.classList.contains('open'))return;b.textContent='';
+ if(fail){b.appendChild(el('div','ngd-c',w.err));return}
+ if(!data||!data[id]){b.appendChild(el('div','ngd-h',w.load));return}
+ var o=others();
+ b.append(el('div','ngd-h',w.me),card(id,true));
+ if(o.length)b.appendChild(btn(w.all,'ngd-red',function(){if(confirm(w.allq))others().forEach(revoke)}));
+ b.appendChild(el('div','ngd-h',w.oth+(o.length?' ('+o.length+')':'')));
+ if(o.length)o.forEach(function(k){b.appendChild(card(k,false))});else b.appendChild(el('div','ngd-c',w.none));
+ b.appendChild(el('div','ngd-h',w.ttl));var ch=el('div','ngd-chips');
+ DAYS.forEach(function(n,i){ch.appendChild(btn(w.d[i],ttl===n?'on':'',function(){fbDB.ref('tx_sessions/'+uid).update({ttl:n}).catch(denied)}))});
+ b.appendChild(ch);b.appendChild(el('div','ngd-h',w.note)).style.textTransform='none';
+ b.appendChild(btn(w.pw,'',function(){closeModal('ng-devices');showChangePass()}))}
+window.ngDevices=function(){open='';ov.classList.add('open');render();where(6e5)};
+var row=el('div','setting-row');row.id='ng-dev-row';
+row.innerHTML='<div class="setting-left"><span class="setting-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h13v9H3zM1 18h13M18 9h4v11h-4z"/></svg></span><span class="setting-label"></span></div><span class="setting-arrow">›</span>';
+row.onclick=function(){closeModal('settings-modal');ngDevices()};
+var card0=document.querySelector('#settings-modal .card');if(card0)card0.appendChild(row);
+function badge(){row.querySelector('.setting-label').textContent=L().t;row.querySelector('.setting-arrow').textContent=data?String(others().length+1):'›'}
+badge();
+var S=document.getElementById('settings-modal');if(S)new MutationObserver(badge).observe(S,{attributes:true,attributeFilter:['class']});
+function hook(){
+ if(hooked||!window.fbAuth||!window.fbDB)return;hooked=true;clearInterval(wait);
+ var so=fbAuth.signOut.bind(fbAuth);
+ fbAuth.signOut=function(){if(me&&!stopped){stopped=true;detach();dropPush(LS.getItem('ngFcmKey'));me.remove().catch(function(){})}return so()};
+ fbAuth.onAuthStateChanged(function(u){if(u){if(uid!==u.uid||stopped){if(uid)detach();start(u)}}else{detach();uid=null;me=null;data=null;badge()}})}
+var wait=setInterval(hook,500);hook();
+if(LS.getItem('ngKicked')){LS.removeItem('ngKicked');setTimeout(function(){say(L().kick,'error')},1500)}
+document.addEventListener('visibilitychange',touch);
+window.addEventListener('online',function(){where(36e5)});
+try{navigator.userAgentData.getHighEntropyValues(['model']).then(function(h){model=h.model||'';if(me&&model&&data)me.update({name:model})})}catch(e){}
+})();</script>
 </body>
 </html>
