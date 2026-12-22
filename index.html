@@ -28127,5 +28127,70 @@ new MutationObserver(function(){var o=M.classList.contains('open');if(!o){end();
 var due=0;new MutationObserver(function(){if(!due)due=requestAnimationFrame(function(){due=0;sort()})}).observe(B,{childList:true,subtree:true});
 sort();view(false);fill();
 })();</script>
+<script id="ng-b19">
+/* NG-B19: umumiy faollik jurnali (tx_activity), bloklash (tx_blocked) va e'lonlar (tx_announce).
+   Shaxsiy chat matnlari hech qachon yozilmaydi. */
+(function(){
+  var sent={}, ready=null, hiddenAt=0;
+  function me(){ try{ return DB&&DB.currentUser&&window.fbAuth&&fbAuth.currentUser?DB.currentUser:null; }catch(e){ return null; } }
+  function L(u,e,r){ try{ return window.ngL?ngL(u,e,r):u; }catch(x){ return u; } }
+  function cut(s){ return String(s||'').replace(/\s+/g,' ').trim().slice(0,100); }
+  function log(type,info,key){
+    try{
+      var u=me(); if(!u||!window.fbDB) return; if(key){ if(sent[key]) return; sent[key]=1; }
+      fbDB.ref('tx_activity').push({t:firebase.database.ServerValue.TIMESTAMP,uid:fbAuth.currentUser.uid,nick:String(u.nick||u.name||'').slice(0,40),type:type,info:cut(info),app:window.NGNative?'apk':'web'}).catch(function(){});
+    }catch(e){}
+  }
+  function fresh(id){ var m=String(id||'').match(/(\d{13})/); return !!m&&Math.abs(Date.now()-(+m[1]))<15000; }
+  function wrap(name,before){ var f=window[name]; if(typeof f!=='function'||f._b19) return; var w=function(){ try{ before.apply(null,arguments); }catch(e){} return f.apply(this,arguments); }; w._b19=1; window[name]=w; }
+
+  wrap('fbSaveQuestion',function(q){ if(q&&fresh(q.id)&&me()&&q.userId===me().id) log('question',q.text||'\uD83D\uDCF7','q'+q.id); });
+  wrap('fbSaveAnswers',function(qid,a){ var u=me(); (a||[]).forEach(function(x){ if(u&&x&&x.userId===u.id&&fresh(x.id)) log('answer',x.text,'a'+x.id); }); });
+  wrap('fbSaveGroup',function(g){ if(g&&fresh(g.id)&&!(window._ngGM0||{})[g.id]) log('group',g.name,'g'+g.id); });
+  var prev=null;
+  wrap('fbSaveUser',function(x){
+    var u=me(); if(!u||!x||x.id!==u.id) return;
+    var now={n:x.name||'',k:x.nick||'',f:(x.following||[]).slice()};
+    if(prev){
+      if(prev.n!==now.n||prev.k!==now.k) log('profile',now.n+' '+now.k);
+      now.f.forEach(function(id){ if(prev.f.indexOf(id)<0){ var t=(DB.users||[]).find(function(z){ return z.id===id; }); log('follow',t?(t.nick||t.name):'','f'+id); } });
+    }
+    prev=now;
+  });
+
+  function banner(title,text,btn,done){
+    var o=document.createElement('div'); o.setAttribute('translate','no');
+    o.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:26px';
+    var c=document.createElement('div'); c.style.cssText='width:100%;max-width:340px;background:var(--card,#fff);color:var(--text,#111);border-radius:18px;padding:18px;text-align:center';
+    var h=document.createElement('b'); h.textContent=title; h.style.cssText='display:block;font-size:17px;margin-bottom:8px';
+    var p=document.createElement('div'); p.textContent=text; p.style.cssText='font-size:14px;white-space:pre-wrap;word-break:break-word';
+    c.appendChild(h); c.appendChild(p);
+    if(btn){ var b=document.createElement('button'); b.textContent=btn; b.style.cssText='margin-top:14px;border:0;border-radius:12px;padding:10px 26px;font:inherit;font-weight:700;background:#0a84ff;color:#fff'; b.onclick=function(){ o.remove(); if(done) done(); }; c.appendChild(b); }
+    o.appendChild(c); document.body.appendChild(o); return o;
+  }
+
+  function start(u){
+    var uid=fbAuth.currentUser.uid;
+    log('login','', 'login'+uid);
+    if(u.regTime&&Date.now()-u.regTime<5*60000){ var k='ng_su_'+uid; try{ if(!localStorage.getItem(k)){ localStorage.setItem(k,'1'); log('signup',u.name||u.nick,'su'); } }catch(e){} }
+    prev={n:u.name||'',k:u.nick||'',f:(u.following||[]).slice()};
+    var since=Date.now()-5000;
+    try{ fbDB.ref('tx_posts/'+u.id).orderByChild('time').startAt(since).on('child_added',function(s){ var p=s.val(); if(p&&p.time>=since) log('post',p.type||'','p'+s.key); },function(){}); }catch(e){}
+    var cover=null;
+    fbDB.ref('tx_blocked/'+u.id).on('value',function(s){
+      if(s.val()){ if(!cover) cover=banner(L('Hisobingiz bloklangan','Your account is blocked','Ваш аккаунт заблокирован'),L('Administrator bilan bog\u02BBlaning.','Contact the administrator.','Свяжитесь с администратором.'),null); cover.style.background='#000'; }
+      else if(cover){ cover.remove(); cover=null; }
+    },function(){});
+    fbDB.ref('tx_announce').limitToLast(1).on('child_added',function(s){
+      var a=s.val(); if(!a||!a.t) return; var seen=0; try{ seen=+localStorage.getItem('ng_ann')||0; }catch(e){}
+      if(a.t<=seen||Date.now()-a.t>7*864e5) return;
+      banner(a.title||L('E\u02BBlon','Announcement','Объявление'),a.text||'','OK',function(){ try{ localStorage.setItem('ng_ann',a.t); }catch(e){} });
+    },function(){});
+  }
+  var iv=setInterval(function(){ var u=me(); if(u&&window.fbDB&&ready!==u.id){ ready=u.id; start(u); } },2000);
+  document.addEventListener('visibilitychange',function(){ if(document.hidden){ hiddenAt=Date.now(); } else if(hiddenAt&&Date.now()-hiddenAt>30*60000){ hiddenAt=0; log('open',''); } });
+})();
+</script>
+
 </body>
 </html>
