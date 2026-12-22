@@ -21739,33 +21739,29 @@ window._unreadScroll=function(k){
 
 /* ===== ANDROID: "Orqaga" tugmasi — avval oyna/chat yopiladi, keyin bosh sahifa, so'ng ikki marta bosib chiqish ===== */
 (function(){
-  var pushed=false, busy=false, base=false, t=null, exitAt=0;
-  function layer(){ if(window.__ngBK&&window.__ngBK.top()) return true; return !!(document.querySelector('body > .ios-ovl,.modal-overlay.open,#img-viewer.open,#story-viewer.open,#group-info-panel.open,#chat-window.open')||(window._sel&&window._sel.on)); }
+  /* NG-BACK-2: Android WebView barmoq tegmasdan qo'shilgan history yozuvini "orqaga"da o'tkazib yuboradi
+     (ilovadan chiqib ketadi). Shuning uchun yozuvlar FAQAT tegish paytida zaxira qilinadi. */
+  var MAX=12, depth=(history.state&&history.state.ngG)||0, skip=false;
+  function layer(){ try{ if(window.__ngBK&&window.__ngBK.top()) return true; }catch(e){} return !!(document.querySelector('body > .ios-ovl,.modal-overlay.open,#img-viewer.open,#story-viewer.open,#group-info-panel.open,#chat-window.open,#ng-icn.open,#ng-wps.open,.es-bd.in')||(window._sel&&window._sel.on)); }
   function page(){ var a=document.querySelector('.nav-btn.active'), m=/goPage\('(\w+)'\)/.exec((a&&a.getAttribute('onclick'))||''); return m?m[1]:'home'; }
-  function sync(){
-    if(busy) return; var o=layer();
-    if(o&&!pushed){ try{ history.pushState({ngL:1},''); pushed=true; }catch(e){} }
-    else if(!o&&pushed){ pushed=false; busy=true; try{ if(history.state&&history.state.ngL) history.back(); }catch(e){} setTimeout(function(){ busy=false; },900); }
+  function user(){ try{ return DB.currentUser; }catch(e){ return null; } }
+  function arm(){
+    if(skip) return;
+    if(navigator.userActivation&&!navigator.userActivation.isActive) return;
+    if(!user()&&!layer()) return;
+    try{ while(depth<MAX) history.pushState({ngG:++depth},''); }catch(e){}
   }
-  function later(){ clearTimeout(t); t=setTimeout(sync,40); }
-  function watch(el,attrs){ if(el) new MutationObserver(later).observe(el,{attributes:true,attributeFilter:attrs||['class']}); }
-  new MutationObserver(later).observe(document.body,{childList:true});
-  ['chat-window','img-viewer','story-viewer','group-info-panel','cw-msgs'].forEach(function(id){ watch(document.getElementById(id)); });
-  document.querySelectorAll('.modal-overlay').forEach(function(el){ watch(el); });
-  setInterval(later,300);
-  window.addEventListener('popstate',function(){
-    if(busy){ busy=false; return; }
-    if(pushed){                                   // bizning "qatlam" yozuvimiz olindi → qatlamni yopamiz
-      pushed=false; try{ window.iosGoBack&&window.iosGoBack(); }catch(e){}
-      if(layer()){ try{ history.pushState({ngL:1},''); pushed=true; }catch(e){} }
-      return;
-    }
-    if(!DB.currentUser||!base) return;           // kirish ekrani: oddiy xatti-harakat
-    if(page()!=='home'){ try{ goPage('home'); }catch(e){} try{ history.pushState({ngB:1},''); }catch(e){} return; }
-    if(Date.now()<exitAt) return;                 // ikkinchi bosish → ilovadan chiqish
-    exitAt=Date.now()+2000; try{ notif(_ngt('ngx_326'),'info',1800); }catch(e){} try{ history.pushState({ngB:1},''); }catch(e){}
+  function leave(){ if(depth>0){ skip=true; history.go(-depth); } }
+  ['pointerup','touchend','click','keydown'].forEach(function(n){ document.addEventListener(n,arm,true); });
+  window.addEventListener('popstate',function(e){
+    depth=(e.state&&e.state.ngG)||0;
+    if(skip){ skip=false; return; }
+    if(layer()){ try{ window.iosGoBack&&window.iosGoBack(); }catch(x){} return; }
+    if(!user()){ leave(); return; }
+    if(page()!=='home'){ try{ goPage('home'); }catch(x){} return; }
+    try{ notif(_ngt('ngx_326'),'info',1800); }catch(x){}
+    leave();   /* keyingi bosish — ilovadan chiqish */
   });
-  var k=0, iv=setInterval(function(){ if(++k>86400){ clearInterval(iv); return; } if(DB.currentUser&&!base){ base=true; try{ history.pushState({ngB:1},''); }catch(e){} clearInterval(iv); } },1000);
 })();
 </script>
 <script>
