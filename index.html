@@ -28020,7 +28020,7 @@ html.lite #settings-modal{-webkit-backdrop-filter:blur(8px)!important;backdrop-f
 #settings-modal .ngs-none{padding:24px 10px;text-align:center;font-size:13px;color:var(--m)}
 #settings-modal .ngs-typing #theme-setting-row,#settings-modal .ngs-typing .ngs-me{display:none}
 #settings-modal .modal-box.ngs-out{pointer-events:none}
-@keyframes ngsSub{from{opacity:0;transform:translateX(28px);filter:blur(8px)}}
+@keyframes ngsSub{from{opacity:.3;transform:translateX(20px)}}
 @keyframes ngsIn{from{transform:translateX(110%) scale(.94);opacity:0}}
 @keyframes ngsRow{from{opacity:0;transform:translateX(-14px);}}
 @keyframes ngsView{from{opacity:0;transform:translateX(28px);}}
@@ -28215,10 +28215,9 @@ body.light-mode :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-mod
 html:not(.ngs-swap) .ngs-bk{display:none!important}
 html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd) :is(.modal-close:not(.ngs-bk),[data-a="x"]:not(.ngs-bk),.es-x){display:none!important}
 html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd),html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh),html.ngs-back #settings-modal,html.ngs-back #settings-modal .modal-box{animation:none!important;transition:none!important}
-html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh)>*{animation:ngsSub .34s ease backwards}
+html.ngs-swap :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>:is(.modal-box,.sh,.es-sh)>*{animation:ngsSub .2s ease-out backwards}
 html.ngs-swap .es-bd{opacity:1!important}
-html.ngs-back #settings-modal .card{animation:ngsSubL .34s ease backwards}
-html.ngs-back #settings-modal .setting-row{animation:none}
+html.ngs-back #settings-modal :is(.card,.ngs-v,.setting-row){animation:none!important}
 .ngs-gone{display:none!important}
 :is(#lang-modal,#edit-modal,#change-pass-modal,#change-email-modal,#delete-account-modal,#admin-panel,#adm-edit-modal,#ng-icn,#ng-wps,#ng-devices,.es-bd)>.ngs-out{animation:ngsOut .2s ease-in forwards!important}
 @keyframes ngsSubL{from{opacity:0;transform:translateX(-28px);filter:blur(8px)}}
@@ -28235,7 +28234,7 @@ function inject(){if(!from)return;document.querySelectorAll(W).forEach(function(
  var b=document.createElement('button');b.type='button';b.className='ngs-bk modal-close x';b.textContent='‹';b.onclick=function(){x.click()};h.insertBefore(b,h.firstChild)})}
 function later(){[40,160,420].forEach(function(t){setTimeout(inject,t)})}
 function toSettings(w){
- R.classList.add('ngs-back');setTimeout(function(){R.classList.remove('ngs-back')},500);
+ R.classList.add('ngs-back');
  if(w.classList.contains('es-bd'))w.classList.add('ngs-gone');
  if(w.id==='ng-wps'&&window.__ngIcon){__ngIcon.open();later();return}
  swap(false);if(!S.classList.contains('open'))showSettings()}
@@ -28262,6 +28261,7 @@ document.addEventListener('touchend',function(e){
  var w=sw,t=e.changedTouches[0];sw=null;if(!w||t.clientX-x0<80||Math.abs(t.clientY-y0)>50)return;
  e.stopPropagation();out(w,function(){closer(w)});
 },{passive:true,capture:true});
+new MutationObserver(function(){if(!S.classList.contains('open'))R.classList.remove('ngs-back')}).observe(S,{attributes:true,attributeFilter:['class']});
 var og=window.iosGoBack;
 if(og)window.iosGoBack=function(){var w=top_(),r=og.apply(this,arguments);if(w&&from&&!isOpen(w))toSettings(w);return r};
 /* profil tahriri */
