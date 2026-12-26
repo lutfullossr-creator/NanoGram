@@ -6357,6 +6357,7 @@ function fbDeleteQuestion(qid){
 // Javoblar saqlash
 function fbSaveAnswers(qid, answers){
   if(!window.fbDB) return;
+  if(window._ngSaveAns){ window._ngSaveAns(qid,answers); return; } /* NG-B20 */
   window.fbDB.ref('tx_answers/'+qid).set(answers||null).catch(()=>{});
 }
 
@@ -9335,7 +9336,7 @@ function renderQuestions(){
       <div class="q-body">
         <div class="q-author" onclick="viewUserProfile('${u.id}')">
           <div class="q-avatar">${avaHtml(u)}</div>
-          <div><div class="q-uname">${escHtml(u.nick)}${u.isAdmin?'<span class="admin-badge" style="margin-left:6px">ADMIN</span>':''}</div><div class="q-time">${timeAgo(q.time)}</div></div>
+          <div><div translate="no" class="q-uname">${escHtml(u.nick)}${u.isAdmin?'<span class="admin-badge" style="margin-left:6px">ADMIN</span>':''}</div><div class="q-time">${timeAgo(q.time)}</div></div>
         </div>
         <div class="q-text">${escHtml(preview)}</div>
         ${(q.text||'').length>120?`<div class="q-more" onclick="openAnswerPage('${q.id}')">${t('q_read_more')}</div>`:''}
@@ -9457,9 +9458,9 @@ function openAnswerPage(qid, skipViewCount){
   let html=`<div class="ans-q-card">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer" onclick="viewUserProfile('${u.id}')">
       <div class="q-avatar">${avaHtml(u)}</div>
-      <div><div class="q-uname">${escHtml(u.nick)}</div><div class="q-time">${timeAgo(q.time)}</div></div>
+      <div><div translate="no" class="q-uname">${escHtml(u.nick)}</div><div class="q-time">${timeAgo(q.time)}</div></div>
     </div>
-    <div style="font-size:15px;line-height:1.6;color:var(--text);word-break:break-word;overflow-wrap:break-word">${escHtml(q.text)}</div>
+    <div translate="no" style="font-size:15px;line-height:1.6;color:var(--text);word-break:break-word;overflow-wrap:break-word">${escHtml(q.text)}</div>
     <div style="display:flex;gap:14px;margin-top:12px">
       <span style="font-size:12px;color:#ff4d7a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ff4d7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg> ${q.likes||0}</span>
       <span style="font-size:12px;color:var(--text2)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>️ ${q.views}</span>
@@ -9478,7 +9479,7 @@ function openAnswerPage(qid, skipViewCount){
     html+=`<div class="ans-card${isTop?' ans-top':''}" id="ans-${a.id}">
       ${isTop?`<div class="ans-top-badge">🏆 ${t('ans_top_badge')||'Top javob'}</div>`:''}
       <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px">
-        <div class="ans-text" style="flex:1;margin-bottom:0">${escHtml(a.text)}${a.edited?`<span style="font-size:9px;color:var(--text2);margin-left:6px">(${t('msg_edited')||'tahrirlangan'})</span>`:''}
+        <div translate="no" class="ans-text" style="flex:1;margin-bottom:0">${escHtml(a.text)}${a.edited?`<span style="font-size:9px;color:var(--text2);margin-left:6px">(${t('msg_edited')||'tahrirlangan'})</span>`:''}
         </div>
         ${(isMine||isAdm)?`<div style="display:flex;gap:5px;flex-shrink:0;margin-top:1px">
           ${isMine?`<button class="ans-act-btn" onclick="editAnswer('${a.id}','${qid}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>`:''}
@@ -9486,7 +9487,7 @@ function openAnswerPage(qid, skipViewCount){
         </div>`:''}
       </div>
       <div class="ans-footer">
-        <span class="ans-author" onclick="viewUserProfile('${au.id}')">${escHtml(au.nick)}${verifiedBadge(au)}</span>
+        <span translate="no" class="ans-author" onclick="viewUserProfile('${au.id}')">${escHtml(au.nick)}${verifiedBadge(au)}</span>
         <button class="ans-like-btn${isLiked?' liked':''}" onclick="likeAnswer('${a.id}','${qid}')">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="${isLiked?'#ff4d7a':'none'}" stroke="#ff4d7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0;transition:all .2s;transform:${isLiked?'scale(1.25)':'scale(1)'}"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
           <span>${a.likes||0}</span>
@@ -9657,7 +9658,7 @@ function renderUsers(){
     }
     div.innerHTML=`<span class="user-num">${_ngNo[u.id]||(i+1)}</span>
       <div class="user-ava">${avaHtml(u)}${u.isAdmin?'<span style="position:absolute;bottom:-2px;right:-2px"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>':''}</div>
-      <div class="user-info"><div class="user-nick">${escHtml(u.nick)}${verifiedBadge(u)}</div><div class="user-name2">${escHtml(u.name)}</div></div>
+      <div class="user-info"><div translate="no" class="user-nick">${escHtml(u.nick)}${verifiedBadge(u)}</div><div translate="no" class="user-name2">${escHtml(u.name)}</div></div>
       ${btnHtml}`;
     frag.appendChild(div);
   });
@@ -9737,7 +9738,7 @@ function buildProfileHTML(u,isSelf,myQs){
     <div class="profile-pic-wrap">
       <div class="profile-pic ${_ngLiveList(u.id).length?'ng-hasstory':''}" ${_ngLiveList(u.id).length?`onclick="viewStories('${u.id}')"`:''}>${u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}">`:`${u.avatar}`}</div>
     </div>
-    <div class="profile-nick">${escHtml(u.nick)}${verifiedBadge(u)}${u.isAdmin?'<span class="admin-badge" style="margin-left:8px">ADMIN</span>':''}</div>`;
+    <div translate="no" class="profile-nick">${escHtml(u.nick)}${verifiedBadge(u)}${u.isAdmin?'<span class="admin-badge" style="margin-left:8px">ADMIN</span>':''}</div>`;
 
   if(isSelf){
     html+=`
@@ -9843,7 +9844,7 @@ function viewUserProfile(uid){
 
   let html=`<div class="profile-hero">
     <div class="profile-pic ${_ngLiveList(u.id).length?'ng-hasstory':''}" ${_ngLiveList(u.id).length?`onclick="viewStories('${u.id}')"`:''}>${u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}">`:`<span style="font-size:36px">${u.avatar}</span>`}</div>
-    <div class="profile-nick">${escHtml(u.nick)}${verifiedBadge(u)}${u.isAdmin?'<span class="admin-badge" style="margin-left:8px">ADMIN</span>':''}</div>
+    <div translate="no" class="profile-nick">${escHtml(u.nick)}${verifiedBadge(u)}${u.isAdmin?'<span class="admin-badge" style="margin-left:8px">ADMIN</span>':''}</div>
     <div style="display:flex;gap:8px;width:100%;padding:4px 0 10px">
       <div class="follow-stat-box" onclick="showFollowList('following','${u.id}')">
         <div class="follow-stat-num">${followingCount}</div>
@@ -10042,7 +10043,7 @@ function renderHomeLatestQ(){
     return `<div onclick="openAnswerPage('${q.id}')" style="padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;display:flex;gap:10px;align-items:flex-start">
       <div style="font-size:18px;flex-shrink:0">❓</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;color:var(--text);line-height:1.4">${preview}</div>
+        <div translate="no" style="font-size:13px;color:var(--text);line-height:1.4">${preview}</div>
         <div style="font-size:11px;color:var(--text2);margin-top:3px">${au?('@'+String(au.nick).replace(/^@+/,'')):''}  · ${timeAgo(q.time)}</div>
       </div>
     </div>`;
@@ -10071,7 +10072,7 @@ function processNextFTB(){
   div.innerHTML=`
     <div class="ftb-ava">${avaContent}</div>
     <div class="ftb-body">
-      <div class="ftb-line1"><strong>${escHtml(u.nick)}</strong> ${t('follow_started')}</div>
+      <div class="ftb-line1"><strong translate="no">${escHtml(u.nick)}</strong> ${t('follow_started')}</div>
       <div class="ftb-line2">${timeAgo(Date.now()-100)} · ${escHtml(u.name)}</div>
     </div>
     ${unread>1?`<div class="ftb-count-badge">+${unread}</div>`:''}
@@ -10974,7 +10975,7 @@ function showBlockedList(){
   const blocked=(cu.blockedUsers||[]).map(uid=>DB.users.find(u=>u.id===uid)).filter(Boolean);
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;z-index:9900;background:rgba(0,0,0,0.92);backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center';
-  const items=blocked.length?blocked.map(u=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)"><div style="width:36px;height:36px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:(u.avatar||'?')}</div><div style="flex:1"><div style="font-weight:600">${escHtml(u.name)}</div><div style="font-size:11px;color:var(--text2)">${escHtml(u.nick)}</div></div><button onclick="unblockUser('${u.id}');this.closest('div[style*=fixed]').remove()" style="padding:5px 12px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:12px;cursor:pointer;font-family:'Exo 2',sans-serif">Blokni olish</button></div>`).join(''):`<div style="color:var(--text2);text-align:center;padding:20px">${_ngt('ngx_82')}</div>`;
+  const items=blocked.length?blocked.map(u=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)"><div style="width:36px;height:36px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:(u.avatar||'?')}</div><div style="flex:1"><div translate="no" style="font-weight:600">${escHtml(u.name)}</div><div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.nick)}</div></div><button onclick="unblockUser('${u.id}');this.closest('div[style*=fixed]').remove()" style="padding:5px 12px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:12px;cursor:pointer;font-family:'Exo 2',sans-serif">Blokni olish</button></div>`).join(''):`<div style="color:var(--text2);text-align:center;padding:20px">${_ngt('ngx_82')}</div>`;
   overlay.innerHTML=`<div style="width:100%;max-width:500px;background:var(--card);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:20px 18px 32px;max-height:70vh;overflow-y:auto"><div style="font-family:'Orbitron',sans-serif;font-size:13px;color:var(--red);margin-bottom:14px">🚫 Bloklangan foydalanuvchilar</div>${items}<button onclick="this.closest('div[style*=fixed]').remove()" style="width:100%;padding:10px;background:none;border:none;color:var(--text2);font-size:13px;cursor:pointer;font-family:'Exo 2',sans-serif;margin-top:12px">${_ngt('ngx_7')}</button></div>`;
   overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
   document.body.appendChild(overlay);
@@ -11034,7 +11035,7 @@ function forwardMsg(mid, key){
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;z-index:9900;background:rgba(0,0,0,0.92);backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center';
   const otherUsers=DB.users.filter(u=>u.id!==DB.currentUser?.id&&!isBlocked(u.id)).slice(0,40);
-  const usersHtml=otherUsers.map(u=>`<div onclick="doForwardMsg('${mid}','${key}','${u.id}',this.closest('div[style*=fixed]'))" style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer"><div style="width:34px;height:34px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:(u.avatar||'?')}</div><div><div style="font-weight:600;font-size:13px">${escHtml(u.name)}</div><div style="font-size:11px;color:var(--text2)">${escHtml(u.nick)}</div></div></div>`).join('');
+  const usersHtml=otherUsers.map(u=>`<div onclick="doForwardMsg('${mid}','${key}','${u.id}',this.closest('div[style*=fixed]'))" style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer"><div style="width:34px;height:34px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:(u.avatar||'?')}</div><div><div translate="no" style="font-weight:600;font-size:13px">${escHtml(u.name)}</div><div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.nick)}</div></div></div>`).join('');
   overlay.innerHTML=`<div style="width:100%;max-width:500px;background:var(--card);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:16px 18px 28px;max-height:72vh;overflow-y:auto"><div style="font-family:'Orbitron',sans-serif;font-size:13px;color:var(--accent);margin-bottom:14px">${_ngt('ngx_440')}</div>${usersHtml||'<div style="color:var(--text2);text-align:center;padding:20px">Foydalanuvchilar topilmadi</div>'}<button onclick="this.closest('div[style*=fixed]').remove()" style="width:100%;padding:10px;background:none;border:none;color:var(--text2);font-size:13px;cursor:pointer;font-family:\'Exo 2\',sans-serif;margin-top:10px">${_ngt('ngx_84')}</button></div>`;
   overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
   document.body.appendChild(overlay);
@@ -11355,7 +11356,7 @@ function renderGroupList(){
       <div class="chat-info">
         <div class="chat-name">
           <span class="chat-nick-small">${g.members?.length||0} a’zo${isAdmin?' · <span style="color:var(--gold)">Admin</span>':''}</span>
-          <span class="chat-fullname">${escHtml(g.name||_ngt('ngx_85'))}</span>
+          <span translate="no" class="chat-fullname">${escHtml(g.name||_ngt('ngx_85'))}</span>
         </div>
         <div class="chat-preview">${lastText||`<span style="color:var(--text2)">${_ngt('ngx_90')}</span>`}</div>
       </div>
@@ -11581,7 +11582,7 @@ function renderGroupMemberList(query){
     const sel=_selectedGroupMembers.includes(u.id);
     return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer;border-radius:8px${sel?';background:rgba(10,132,255,0.08)':''}" onclick="toggleGroupMember('${u.id}')">
       <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff;flex-shrink:0">${u.avatar||u.name[0]}</div>
-      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)}</div><div style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div></div>
+      <div style="flex:1;min-width:0"><div translate="no" style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)}</div><div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div></div>
       <div style="width:20px;height:20px;border-radius:50%;border:2px solid ${sel?'var(--accent)':'var(--border)'};background:${sel?'var(--accent)':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;color:#fff">${sel?'✓':''}</div>
     </div>`;
   }).join('');
@@ -11640,7 +11641,7 @@ function openGroupInfo(gid){
   content.innerHTML=`
     <div style="text-align:center;padding:24px 16px 16px">
       ${ava}
-      <div style="font-size:18px;font-weight:700;color:var(--text);margin-top:10px">${escHtml(g.name)}</div>
+      <div translate="no" style="font-size:18px;font-weight:700;color:var(--text);margin-top:10px">${escHtml(g.name)}</div>
       ${g.desc?`<div style="font-size:13px;color:var(--text2);margin-top:4px">${escHtml(g.desc)}</div>`:''}
       <div style="font-size:12px;color:var(--accent);margin-top:6px">${g.members?.length||0} a’zo</div>
     </div>
@@ -11661,8 +11662,8 @@ function openGroupInfo(gid){
       return `<div class="member-row" onclick="viewUserProfile('${uid}')">
         <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),var(--accent));display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;overflow:hidden">${avaHtml}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)} ${roleHtml}</div>
-          <div style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div>
+          <div translate="no" style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)} ${roleHtml}</div>
+          <div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div>
         </div>
         ${canManage?`<button onclick="event.stopPropagation();showMemberActions('${uid}','${gid}')" style="background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:4px">⋮</button>`:''}
       </div>`;
@@ -11691,7 +11692,7 @@ function showMemberActions(uid, gid){
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,0.88);backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center';
   overlay.innerHTML=`<div style="width:100%;max-width:500px;background:var(--card);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:20px 18px 28px">
-    <div style="font-family:'Orbitron',sans-serif;font-size:13px;color:var(--accent);margin-bottom:14px;text-align:center">${escHtml(u.nick)}</div>
+    <div translate="no" style="font-family:'Orbitron',sans-serif;font-size:13px;color:var(--accent);margin-bottom:14px;text-align:center">${escHtml(u.nick)}</div>
     ${isOwner&&!uIsAdmin?`<button onclick="makeGroupAdmin('${uid}','${gid}');this.closest('div[style*=fixed]').remove()" style="width:100%;padding:12px;background:rgba(10,132,255,0.08);border:1px solid var(--border);border-radius:10px;color:var(--accent);font-size:13px;font-weight:700;cursor:pointer;font-family:'Exo 2',sans-serif;margin-bottom:8px">Admin qilish <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;margin-left:5px"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>`:''}
     ${isOwner&&uIsAdmin?`<button onclick="removeGroupAdmin('${uid}','${gid}');this.closest('div[style*=fixed]').remove()" style="width:100%;padding:12px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.3);border-radius:10px;color:var(--gold);font-size:13px;font-weight:700;cursor:pointer;font-family:'Exo 2',sans-serif;margin-bottom:8px">Admin huquqini olish</button>`:''}
     <button onclick="kickFromGroup('${uid}','${gid}');this.closest('div[style*=fixed]').remove()" style="width:100%;padding:12px;background:rgba(255,69,58,0.1);border:1px solid rgba(255,69,58,0.3);border-radius:10px;color:var(--red);font-size:13px;font-weight:700;cursor:pointer;font-family:'Exo 2',sans-serif;margin-bottom:8px">🚫 Guruhdan chiqarish</button>
@@ -11799,7 +11800,7 @@ function renderAddMemberList(gid, query){
     const sel=_selectedGroupMembers.includes(u.id);
     return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer;border-radius:8px${sel?';background:rgba(10,132,255,0.08)':''}" onclick="toggleAddMember('${u.id}','${gid}')">
       <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),var(--accent));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff;flex-shrink:0">${u.avatar||u.name[0]}</div>
-      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)}</div><div style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div></div>
+      <div style="flex:1;min-width:0"><div translate="no" style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)}</div><div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div></div>
       <div style="width:20px;height:20px;border-radius:50%;border:2px solid ${sel?'var(--accent)':'var(--border)'};background:${sel?'var(--accent)':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;color:#fff">${sel?'✓':''}</div>
     </div>`;
   }).join('');
@@ -13760,7 +13761,7 @@ function ngAlbumSheet(ids){
   const rows=albs.map(a=>{
     const cnt=all.filter(p=>p.album===a.id).length;
     const on=picked.length&&picked.every(p=>p.album===a.id);
-    return `<button class="ng-alrow" data-al="${escAttr(a.id)}"><span>${escHtml(a.name)}</span><small>${on?ngIc('check'):cnt}</small></button>`;
+    return `<button class="ng-alrow" data-al="${escAttr(a.id)}"><span translate="no">${escHtml(a.name)}</span><small>${on?ngIc('check'):cnt}</small></button>`;
   }).join('');
   const ov=document.createElement('div'); ov.className='ng-pov sh';
   ov.innerHTML=`<div class="ng-psheet"><div class="ng-psh-h">${ngT('mAlbum')}</div>${rows}<button class="ng-alrow new" data-al="__new">${ngIc('plus')}<span>${ngT('albumNew')}</span></button>${hasAlb?`<button class="ng-alrow red" data-al="__none"><span>${ngT('albumNone')}</span></button>`:''}<div class="ng-pbtns"><button class="g" data-al="__x">${ngT('cancel')}</button></div></div>`;
@@ -13861,8 +13862,8 @@ function admRenderUsers(q,c){
     return `<div class="adm-user-row">
       <div class="adm-ava">${ava}</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:700;color:var(--accent)">${escHtml(u.nick)}${badges}</div>
-        <div style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div>
+        <div translate="no" style="font-size:13px;font-weight:700;color:var(--accent)">${escHtml(u.nick)}${badges}</div>
+        <div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div>
         <div style="font-size:10px;color:var(--text2);margin-top:2px">${_ngf(_ngt('ngx_129'),[msgCount,qCount,timeAgo(u.regTime)])}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
@@ -15323,7 +15324,7 @@ function renderForwardUsers(q){
     const ava=u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:(u.avatar||u.name[0]);
     return `<div class="forward-user-item" onclick="forwardMsgTo('${u.id}')">
       <div class="fwd-ava">${ava}</div>
-      <div><div style="font-weight:700;font-size:14px">${escHtml(u.nick)}</div><div style="font-size:12px;color:var(--text2)">${escHtml(u.name)}</div></div>
+      <div><div translate="no" style="font-weight:700;font-size:14px">${escHtml(u.nick)}</div><div translate="no" style="font-size:12px;color:var(--text2)">${escHtml(u.name)}</div></div>
     </div>`;
   }).join('');
 }
@@ -19809,7 +19810,7 @@ function showMentionList(query, start, len){
     const ava=u.profileImg?`<img loading="lazy" decoding="async" src="${escAttr(u.profileImg)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:(u.avatar||u.name?.[0]||'?');
     return `<div onclick="insertMention('${escHtml(u.nick)}',${start},${len})" style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border)">
       <div style="width:30px;height:30px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0;overflow:hidden">${ava}</div>
-      <div><div style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)}</div><div style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div></div>
+      <div><div translate="no" style="font-size:13px;font-weight:600;color:var(--accent)">${escHtml(u.nick)}</div><div translate="no" style="font-size:11px;color:var(--text2)">${escHtml(u.name)}</div></div>
     </div>`;
   }).join('');
   const inputRow=document.querySelector('.chat-input-row');
@@ -23663,7 +23664,7 @@ function tr(text){
   for(var k=0;k<RR.length;k++){if(RR[k][0].test(n))return m[1]+n.replace(RR[k][0],RR[k][1][i])+m[3]}
   return text;
 }
-var SKIP='script,style,textarea,input,[contenteditable],noscript,[translate="no"]';
+var SKIP='script,style,textarea,input,[contenteditable],noscript,[translate="no"],.chat-name,.chat-fullname,.chat-nick-small,.chat-win-name,.chat-preview,.ans-author,.q-author,.q-uname,.call-name,.profile-fullname,.profile-nick,.user-name2,.user-nick,.user-bio,.reel-username,.story-lbl,.sv-name,.vv-name,.rcd-nick,.icp-name,.im-notif-name,.gn-name,.username,.bt-name,.bt-title,.msg-file-name,.q-text,.q-body,.ans-text,.msg-bubble,.msg-reply-quote,.reel-caption,#cw-name,#call-name,#returning-name,#returning-nick,#lpm-nick,.ng-ptitle,[data-ng-name]'; /* NG-B21 */
 function fixNode(t){var p=t.parentElement;if(!p||p.closest(SKIP))return;var v=t.nodeValue,o=tr(v);if(o!==v)t.nodeValue=o}
 var AT=['placeholder','title','aria-label','alt'];
 function fixAttrs(e){if(!e.getAttribute)return;for(var i=0;i<AT.length;i++){var v=e.getAttribute(AT[i]);if(v){var o=tr(v);if(o!==v)e.setAttribute(AT[i],o)}}}
@@ -28397,5 +28398,63 @@ document.addEventListener('visibilitychange',touch);
 window.addEventListener('online',function(){where(36e5)});
 try{navigator.userAgentData.getHighEntropyValues(['model']).then(function(h){model=h.model||'';if(me&&model&&data)me.update({name:model})})}catch(e){}
 })();</script>
+<script id="ng-b20">
+/* NG-B20: javoblar bittalab saqlanadi. Avval har safar butun ro'yxat qayta yozilardi va
+   Firebase qoidasi boshqa odamning javobi aralashgan yozuvni rad etardi (javoblar yo'qolardi). */
+(function(){
+  var seen={}, gone={}, like={};
+  function me(){ try{ return (DB&&DB.currentUser&&DB.currentUser.id)||''; }catch(e){ return ''; } }
+  function arr(v){ return v?(Array.isArray(v)?v:Object.keys(v).map(function(k){ return v[k]; })).filter(Boolean):[]; }
+  function failed(e){
+    try{ console.warn('answers', e&&e.message); }catch(x){}
+    try{
+      var u='Javob saqlanmadi. Internetni tekshirib, qayta yuboring.';
+      notif(window.ngL?ngL(u,'Your answer was not saved. Check the connection and send it again.','Ответ не сохранён. Проверьте интернет и отправьте ещё раз.'):u,'error');
+    }catch(x){}
+  }
+  window._ngSaveAns=function(qid,list){
+    var uid=me(); if(!window.fbDB||!qid||!uid) return;
+    var ref=window.fbDB.ref('tx_answers/'+qid);
+    var want=JSON.parse(JSON.stringify((list||[]).filter(Boolean)));
+    // yangi javob: darhol o'z kaliti bilan yoziladi (internet bo'lmasa navbatda turadi)
+    want.forEach(function(a){
+      if(a.userId===uid && !seen[a.id] && Date.now()-(a.time||0)<5000){ seen[a.id]=1; ref.push().set(a).catch(failed); }
+    });
+    // mavjud javoblar: faqat o'zgargan maydonlar yoziladi
+    ref.once('value').then(function(sn){
+      var srv=sn.val()||{}, at={}, up={}, del=gone[qid]||{};
+      Object.keys(srv).forEach(function(k){ var x=srv[k]; if(x&&x.id){ at[x.id]={k:k,v:x}; seen[x.id]=1; } });
+      Object.keys(del).forEach(function(id){ if(at[id]) up[at[id].k]=null; });
+      want.forEach(function(a){
+        var s=at[a.id]; if(!s||del[a.id]) return;
+        var k=s.k, v=s.v;
+        if(like[a.id]!==undefined){
+          var L=arr(v.likedBy), has=L.indexOf(uid)>=0, on=like[a.id]; delete like[a.id];
+          if(on!==has){ up[k+'/likedBy']=on?L.concat(uid):L.filter(function(x){ return x!==uid; }); up[k+'/likes']=Math.max(0,(v.likes||0)+(on?1:-1)); }
+        }
+        var V=arr(v.viewedBy);
+        if(arr(a.viewedBy).indexOf(uid)>=0 && V.indexOf(uid)<0){ up[k+'/viewedBy']=V.concat(uid); up[k+'/views']=(v.views||0)+1; }
+        if(a.userId===uid && v.userId===uid && a.edited && a.text!==v.text){ up[k+'/text']=a.text; up[k+'/edited']=true; }
+      });
+      if(Object.keys(up).length) return ref.update(up);
+    }).catch(function(e){ try{ console.warn('answers', e&&e.message); }catch(x){} });
+  };
+  var del0=window.deleteAnswer;
+  if(typeof del0==='function') window.deleteAnswer=function(aid,qid){ (gone[qid]||(gone[qid]={}))[aid]=1; return del0.apply(this,arguments); };
+  var like0=window.likeAnswer;
+  if(typeof like0==='function') window.likeAnswer=function(aid,qid){
+    try{ var a=arr(DB.answers[qid]).filter(function(x){ return x.id===aid; })[0]; if(a&&me()) like[aid]=arr(a.likedBy).indexOf(me())<0; }catch(e){}
+    return like0.apply(this,arguments);
+  };
+  var load0=window.ensureAnswersLoaded;
+  if(typeof load0==='function') window.ensureAnswersLoaded=function(qid,cb){
+    return load0.call(this,qid,function(){
+      try{ if(DB.answers[qid]){ DB.answers[qid]=arr(DB.answers[qid]); DB.answers[qid].forEach(function(x){ seen[x.id]=1; }); } }catch(e){}
+      if(cb) cb.apply(this,arguments);
+    });
+  };
+})();
+</script>
+
 </body>
 </html>
