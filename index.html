@@ -7070,6 +7070,7 @@ function startGlobalInboxListener(){
   inboxRef.on('child_added', snap=>{
     const entry = snap.val();
     if(!entry) return;
+    if(typeof isBlocked==='function'&&isBlocked(entry.from)){ try{ window.fbDB.ref('tx_inbox/'+cu.id+'/'+snap.key).remove().catch(()=>{}); }catch(_){} return; }
     _inboxData[snap.key] = entry;
     try{ window._ngCDelivered && _ngCDelivered(entry.chatKey, snap.key, entry.from); }catch(_){} /* NG-MSG-1 */
     updateGlobalBadge();
@@ -11744,8 +11745,8 @@ function leaveGroup(gid){
 function deleteGroup(gid){
   if(!confirm(_ngt('ngx_99'))) return;
   if(window.fbDB){
-    window.fbDB.ref('tx_groups/'+gid).remove();
-    window.fbDB.ref('tx_gmsgs/'+gid).remove();
+    const _rmG=()=>window.fbDB.ref('tx_groups/'+gid).remove().catch(()=>{}); /* NG-B23 */
+    window.fbDB.ref('tx_gmsgs/'+gid).remove().then(_rmG,_rmG);
   }
   if(DB.groups) delete DB.groups[gid];
   if(DB.groupMessages) delete DB.groupMessages[gid];
@@ -13415,7 +13416,7 @@ function archiveMyStory(){
 // ---------- PROFIL POSTLARI: holat va yuklash ----------
 const NGP={posts:{},arch:{},albums:{},have:{},vis:{},tab:'posts',sAlbum:'all',vAlbum:'all',sel:null,refs:null,refUid:'',bf:{},lp:false,otherUid:'',err:false};
 
-function _ngArr(v){ if(!v||typeof v!=='object') return []; return (Array.isArray(v)?v:Object.values(v)).filter(p=>p&&p.id&&p.time&&(p.url||p.data)); }
+function _ngPArr(v){ if(!v||typeof v!=='object') return []; return (Array.isArray(v)?v:Object.values(v)).filter(p=>p&&p.id&&p.time&&(p.url||p.data)); }
 function _ngSortPosts(a){
   return a.slice().sort((x,y)=>{
     const px=x.pin||0, py=y.pin||0;
@@ -13438,7 +13439,7 @@ function ngPostsEnsureSelf(){
     const r=db.ref(path+'/'+uid);
     const cb=snap=>{
       NGP.err=false;
-      let arr=_ngArr(snap.val()); if(sorter) arr=arr.sort(sorter);
+      let arr=_ngPArr(snap.val()); if(sorter) arr=arr.sort(sorter);
       NGP[store][uid]=arr; NGP.have[uid][flag]=true;
       if(NGP.have[uid].p&&NGP.have[uid].a) ngPostsBackfill(uid);
       ngPostsRepaint();
@@ -13469,8 +13470,8 @@ function ngPostsLoadOther(uid){
   ngPostsRepaint();
   const db=window.fbDB;
   Promise.all([db.ref('tx_posts/'+uid).once('value'),db.ref('tx_albums/'+uid).once('value')]).then(r=>{
-    NGP.posts[uid]=_ngArr(r[0].val());
-    NGP.albums[uid]=_ngArr(r[1].val()).sort((x,y)=>x.time-y.time);
+    NGP.posts[uid]=_ngPArr(r[0].val());
+    NGP.albums[uid]=_ngPArr(r[1].val()).sort((x,y)=>x.time-y.time);
     ngPostsRepaint();
   }).catch(()=>{ if(!NGP.posts[uid]) NGP.posts[uid]=[]; ngPostsRepaint(); });
 }
@@ -26546,11 +26547,12 @@ window.doTranslate=async function(mid,key,lang){
   }
   window._ngDecKeep=async function(m,peer){
     var enc=m.text, id=m.id;
-    var c=id?pget(id):null; if(c!=null) return c;
+    var tag=String(enc).slice(-28), c=id?pget(id):null; if(c!=null&&c.v===tag) return c.t; /* NG-B22 */
+    var old=c==null?null:(typeof c==='string'?c:c.t);
     var t=await e2eDecrypt(enc,peer);
     if(fail(t)&&!(window._ngKeyTried=window._ngKeyTried||{})[peer]){ window._ngKeyTried[peer]=1; try{ await e2eGetSharedKey(peer,true); t=await e2eDecrypt(enc,peer); }catch(e){} }
-    if(fail(t)){ return (m.mediaType||m.hasMedia||m.mediaUrl)?lbl(m):t; }
-    if(id&&t!==enc) pset(id,t);
+    if(fail(t)){ if(old!=null) return old; return (m.mediaType||m.hasMedia||m.mediaUrl)?lbl(m):t; }
+    if(id&&t!==enc) pset(id,{v:tag,t:t});
     return t;
   };
 
@@ -28456,5 +28458,148 @@ try{navigator.userAgentData.getHighEntropyValues(['model']).then(function(h){mod
 })();
 </script>
 
+<script id="ng-b22">
+(function(){
+  if(window.__ngB22) return; window.__ngB22=1;
+  function arr(v){ return Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.values(v).filter(Boolean):[]); }
+  function me(){ try{ return DB.currentUser&&DB.currentUser.id; }catch(e){ return null; } }
+
+  /* 1) Bloklash darrov kuchga kirsin: suhbatdoshning bloklash ro'yxati jonli kuzatiladi */
+  var BL={}, watched=null;
+  function watch(uid){
+    if(!window.fbDB||!uid||watched===uid) return;
+    try{ if(watched) window.fbDB.ref('tx_users/'+watched+'/blockedUsers').off(); }catch(e){}
+    watched=uid;
+    window.fbDB.ref('tx_users/'+uid+'/blockedUsers').on('value',function(s){
+      BL[uid]=arr(s.val());
+      try{ var u=DB.users.find(function(x){ return x.id===uid; }); if(u) u.blockedUsers=BL[uid].slice(); }catch(e){}
+    });
+  }
+  var openO=window.openChatWith;
+  if(typeof openO==='function') window.openChatWith=function(uid){ try{ watch(uid); }catch(e){} return openO.apply(this,arguments); };
+  var byO=window.isBlockedBy;
+  if(typeof byO==='function') window.isBlockedBy=function(uid){ return BL[uid] ? BL[uid].indexOf(me())>-1 : byO(uid); };
+
+  /* 2) Kelgan xabarning suhbati o'z ro'yxatimizga yoziladi (yuboruvchi bizning ro'yxatga yoza olmaydi) */
+  var inboxFor=null;
+  function inbox(){
+    var id=me(); if(!id||!window.fbDB||inboxFor===id) return; inboxFor=id;
+    window.fbDB.ref('tx_inbox/'+id).limitToLast(100).on('child_added',function(s){
+      var e=s.val(); if(!e||!e.from||e.from===id||me()!==id) return;
+      if(typeof isBlocked==='function'&&isBlocked(e.from)) return;
+      var ref=window.fbDB.ref('tx_convos/'+id+'/'+e.from);
+      ref.once('value').then(function(c){
+        var v=c.val(); if(v&&(v.updatedAt||0)>=(e.time||0)) return;
+        return ref.update({partnerId:e.from,updatedAt:e.time||Date.now(),lastMsg:{text:e.text||'',time:e.time||Date.now(),mediaType:e.mediaType||null,from:e.from}});
+      }).catch(function(){});
+    });
+  }
+
+  /* 3) Xato sababli a'zolari o'chib ketgan guruhni egasi tiklaydi */
+  var asked={};
+  function groups(){
+    var id=me(); if(!id||!window.fbDB) return;
+    Object.keys(DB.groups||{}).forEach(function(gid){
+      var g=DB.groups[gid];
+      if(!g||g._c||g.ownerId!==id||arr(g.members).length||asked[gid]) return;
+      asked[gid]=1;
+      try{ if(localStorage.getItem('ng_gfix_'+gid)) return; }catch(e){}
+      window.fbDB.ref('tx_groups/'+gid).once('value').then(function(s){
+        var v=s.val(); if(!v||arr(v.members).length) return;
+        var kicked=arr(v.kicked);
+        var ids=[v.ownerId].concat(arr(v.admins),Object.keys(v.addBy||{}),Object.keys(v.addLog||{}))
+          .filter(function(x,i,a){ return x&&a.indexOf(x)===i&&kicked.indexOf(x)<0; });
+        var names=ids.map(function(i){ var u=(DB.users||[]).find(function(x){ return x.id===i; }); return u?(u.nick||u.name||'?'):'?'; });
+        if(!confirm('"'+(v.name||'Guruh')+'" guruhida xato sababli a\'zolar ro\'yxati o\'chib ketgan. Tiklaymizmi?\n\n'+names.join(', ')+'\n\nOrtiqcha odamni keyin chiqarib yuborishingiz mumkin.')){
+          try{ localStorage.setItem('ng_gfix_'+gid,'1'); }catch(e){} return;
+        }
+        window._ngGM0=window._ngGM0||{}; window._ngGM0[gid]=ids.slice();
+        return window.fbDB.ref('tx_groups/'+gid+'/members').set(ids).then(function(){
+          try{ notif('A\'zolar tiklandi','success',2500); renderGroupList(); }catch(e){}
+        });
+      }).catch(function(){});
+    });
+  }
+  setInterval(function(){ try{ inbox(); }catch(e){} try{ groups(); }catch(e){} },2500);
+})();
+</script>
+<script id="ng-b23">
+(function(){
+  if(window.__ngB23) return; window.__ngB23=1;
+  function me(){ try{ return DB.currentUser&&DB.currentUser.id; }catch(e){ return null; } }
+
+  /* 1) Obunachilar: serverda {uid:true} shaklida, ilova ichida ro'yxat */
+  function list(f){
+    var out=[];
+    if(f&&typeof f==='object') Object.keys(f).forEach(function(k){ var v=f[k], id=v===true?k:(typeof v==='string'?v:null); if(id&&out.indexOf(id)<0) out.push(id); });
+    return out;
+  }
+  function norm(u){ if(u&&u.followers) u.followers=list(u.followers); }
+  function normAll(){ try{ DB.users.forEach(norm); norm(DB.currentUser); }catch(e){} }
+  function wrap(name, after){
+    var o=window[name]; if(typeof o!=='function') return;
+    window[name]=function(){ normAll(); var r=o.apply(this,arguments); if(after) try{ after.apply(this,arguments); }catch(e){} return r; };
+  }
+  function syncFollow(uid){
+    var id=me(); if(!id||!uid||uid===id||!window.fbDB) return;
+    var on=(DB.currentUser.following||[]).indexOf(uid)>-1;
+    window.fbDB.ref('tx_users/'+uid+'/followers/'+id).set(on?true:null).catch(function(){ try{ notif('Obuna serverga saqlanmadi','error',2500); }catch(e){} });
+  }
+  wrap('toggleFollow', syncFollow);
+  wrap('listToggleFollow', function(uid){ syncFollow(uid); });
+  wrap('toggleFollowFromNotif', function(uid){ syncFollow(uid); });
+  wrap('showFollowList');
+  wrap('renderProfile');
+  /* boshqaning profili ochilganda obunachilar soni serverdan yangilanadi */
+  var seen=window.viewUserProfile;
+  if(typeof seen==='function') window.viewUserProfile=function(uid){
+    normAll(); var r=seen.apply(this,arguments), self=this, args=arguments;
+    if(uid&&uid!==me()&&window.fbDB) window.fbDB.ref('tx_users/'+uid+'/followers').once('value').then(function(s){
+      var u=DB.users.find(function(x){ return x.id===uid; }); if(!u) return;
+      var f=list(s.val()), old=list(u.followers); u.followers=f;
+      var box=document.getElementById('view-profile-modal')||document.querySelector('.follow-stat-box');
+      if(box&&f.slice().sort().join()!==old.sort().join()) seen.apply(self,args);
+    }).catch(function(){});
+    return r;
+  };
+  /* o'z yozuvimizni saqlaganda ham shakl buzilmaydi (aks holda obunani bekor qilib bo'lmaydi) */
+  var save=window.fbSaveUser;
+  if(typeof save==='function') window.fbSaveUser=function(u){
+    if(u&&u.followers){ var c=Object.assign({},u), m={}; list(u.followers).forEach(function(i){ m[i]=true; }); c.followers=m; return save.call(this,c); }
+    return save.apply(this,arguments);
+  };
+
+  /* 2) Javoblar sahifasi ochiq turganda serverdagi yangi javoblar darrov ko'rinadi */
+  var live=null;
+  function stop(){ if(!live) return; try{ window.fbDB.ref('tx_answers/'+live).off(); }catch(e){} live=null; }
+  function sig(a){ return (a||[]).filter(Boolean).map(function(x){ return [x.id,x.text,x.likes||0,x.edited?1:0].join('|'); }).sort().join('\n'); }
+  function start(qid){
+    if(!window.fbDB||!qid||live===qid) return; stop(); live=qid;
+    window.fbDB.ref('tx_answers/'+qid).on('value',function(s){
+      if(live!==qid) return;
+      var v=s.val(), arr=v?(Array.isArray(v)?v:Object.values(v)).filter(Boolean):[];
+      if(!DB.answers) DB.answers={};
+      if(sig(arr)===sig(DB.answers[qid])) return;
+      DB.answers[qid]=arr;
+      var page=document.getElementById('answer-page');
+      if(page&&page.classList.contains('open')&&typeof currentQId!=='undefined'&&currentQId===qid) openO.call(window,qid,true);
+    });
+  }
+  var openO=window.openAnswerPage;
+  if(typeof openO==='function') window.openAnswerPage=function(qid){ var r=openO.apply(this,arguments); try{ start(qid); }catch(e){} return r; };
+  var closeO=window.closeAnswerPage;
+  if(typeof closeO==='function') window.closeAnswerPage=function(){ try{ stop(); }catch(e){} return closeO.apply(this,arguments); };
+
+  /* 3) Guruhda birovning xabarini faqat muallif yoki guruh egasi o'chira oladi */
+  var menu=window.showGroupMsgMenu;
+  if(typeof menu==='function') window.showGroupMsgMenu=function(e,mid,gid,canDelete){
+    try{
+      var g=DB.groups&&DB.groups[gid], m=((DB.groupMessages||{})[gid]||[]).find(function(x){ return x.id===mid; });
+      canDelete=!!canDelete&&!!((m&&m.from===me())||(g&&g.ownerId===me()));
+    }catch(_){}
+    return menu.call(this,e,mid,gid,canDelete);
+  };
+})();
+</script>
 </body>
 </html>
