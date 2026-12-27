@@ -1,0 +1,78 @@
+<script id="ng-b23">
+(function(){
+  if(window.__ngB23) return; window.__ngB23=1;
+  function me(){ try{ return DB.currentUser&&DB.currentUser.id; }catch(e){ return null; } }
+
+  /* 1) Obunachilar: serverda {uid:true} shaklida, ilova ichida ro'yxat */
+  function list(f){
+    var out=[];
+    if(f&&typeof f==='object') Object.keys(f).forEach(function(k){ var v=f[k], id=v===true?k:(typeof v==='string'?v:null); if(id&&out.indexOf(id)<0) out.push(id); });
+    return out;
+  }
+  function norm(u){ if(u&&u.followers) u.followers=list(u.followers); }
+  function normAll(){ try{ DB.users.forEach(norm); norm(DB.currentUser); }catch(e){} }
+  function wrap(name, after){
+    var o=window[name]; if(typeof o!=='function') return;
+    window[name]=function(){ normAll(); var r=o.apply(this,arguments); if(after) try{ after.apply(this,arguments); }catch(e){} return r; };
+  }
+  function syncFollow(uid){
+    var id=me(); if(!id||!uid||uid===id||!window.fbDB) return;
+    var on=(DB.currentUser.following||[]).indexOf(uid)>-1;
+    window.fbDB.ref('tx_users/'+uid+'/followers/'+id).set(on?true:null).catch(function(){ try{ notif('Obuna serverga saqlanmadi','error',2500); }catch(e){} });
+  }
+  wrap('toggleFollow', syncFollow);
+  wrap('listToggleFollow', function(uid){ syncFollow(uid); });
+  wrap('toggleFollowFromNotif', function(uid){ syncFollow(uid); });
+  wrap('showFollowList');
+  wrap('renderProfile');
+  /* boshqaning profili ochilganda obunachilar soni serverdan yangilanadi */
+  var seen=window.viewUserProfile;
+  if(typeof seen==='function') window.viewUserProfile=function(uid){
+    normAll(); var r=seen.apply(this,arguments), self=this, args=arguments;
+    if(uid&&uid!==me()&&window.fbDB) window.fbDB.ref('tx_users/'+uid+'/followers').once('value').then(function(s){
+      var u=DB.users.find(function(x){ return x.id===uid; }); if(!u) return;
+      var f=list(s.val()), old=list(u.followers); u.followers=f;
+      var box=document.getElementById('view-profile-modal')||document.querySelector('.follow-stat-box');
+      if(box&&f.slice().sort().join()!==old.sort().join()) seen.apply(self,args);
+    }).catch(function(){});
+    return r;
+  };
+  /* o'z yozuvimizni saqlaganda ham shakl buzilmaydi (aks holda obunani bekor qilib bo'lmaydi) */
+  var save=window.fbSaveUser;
+  if(typeof save==='function') window.fbSaveUser=function(u){
+    if(u&&u.followers){ var c=Object.assign({},u), m={}; list(u.followers).forEach(function(i){ m[i]=true; }); c.followers=m; return save.call(this,c); }
+    return save.apply(this,arguments);
+  };
+
+  /* 2) Javoblar sahifasi ochiq turganda serverdagi yangi javoblar darrov ko'rinadi */
+  var live=null;
+  function stop(){ if(!live) return; try{ window.fbDB.ref('tx_answers/'+live).off(); }catch(e){} live=null; }
+  function sig(a){ return (a||[]).filter(Boolean).map(function(x){ return [x.id,x.text,x.likes||0,x.edited?1:0].join('|'); }).sort().join('\n'); }
+  function start(qid){
+    if(!window.fbDB||!qid||live===qid) return; stop(); live=qid;
+    window.fbDB.ref('tx_answers/'+qid).on('value',function(s){
+      if(live!==qid) return;
+      var v=s.val(), arr=v?(Array.isArray(v)?v:Object.values(v)).filter(Boolean):[];
+      if(!DB.answers) DB.answers={};
+      if(sig(arr)===sig(DB.answers[qid])) return;
+      DB.answers[qid]=arr;
+      var page=document.getElementById('answer-page');
+      if(page&&page.classList.contains('open')&&typeof currentQId!=='undefined'&&currentQId===qid) openO.call(window,qid,true);
+    });
+  }
+  var openO=window.openAnswerPage;
+  if(typeof openO==='function') window.openAnswerPage=function(qid){ var r=openO.apply(this,arguments); try{ start(qid); }catch(e){} return r; };
+  var closeO=window.closeAnswerPage;
+  if(typeof closeO==='function') window.closeAnswerPage=function(){ try{ stop(); }catch(e){} return closeO.apply(this,arguments); };
+
+  /* 3) Guruhda birovning xabarini faqat muallif yoki guruh egasi o'chira oladi */
+  var menu=window.showGroupMsgMenu;
+  if(typeof menu==='function') window.showGroupMsgMenu=function(e,mid,gid,canDelete){
+    try{
+      var g=DB.groups&&DB.groups[gid], m=((DB.groupMessages||{})[gid]||[]).find(function(x){ return x.id===mid; });
+      canDelete=!!canDelete&&!!((m&&m.from===me())||(g&&g.ownerId===me()));
+    }catch(_){}
+    return menu.call(this,e,mid,gid,canDelete);
+  };
+})();
+</script>
