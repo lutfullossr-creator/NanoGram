@@ -1,0 +1,65 @@
+<script id="ng-b22">
+(function(){
+  if(window.__ngB22) return; window.__ngB22=1;
+  function arr(v){ return Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.values(v).filter(Boolean):[]); }
+  function me(){ try{ return DB.currentUser&&DB.currentUser.id; }catch(e){ return null; } }
+
+  /* 1) Bloklash darrov kuchga kirsin: suhbatdoshning bloklash ro'yxati jonli kuzatiladi */
+  var BL={}, watched=null;
+  function watch(uid){
+    if(!window.fbDB||!uid||watched===uid) return;
+    try{ if(watched) window.fbDB.ref('tx_users/'+watched+'/blockedUsers').off(); }catch(e){}
+    watched=uid;
+    window.fbDB.ref('tx_users/'+uid+'/blockedUsers').on('value',function(s){
+      BL[uid]=arr(s.val());
+      try{ var u=DB.users.find(function(x){ return x.id===uid; }); if(u) u.blockedUsers=BL[uid].slice(); }catch(e){}
+    });
+  }
+  var openO=window.openChatWith;
+  if(typeof openO==='function') window.openChatWith=function(uid){ try{ watch(uid); }catch(e){} return openO.apply(this,arguments); };
+  var byO=window.isBlockedBy;
+  if(typeof byO==='function') window.isBlockedBy=function(uid){ return BL[uid] ? BL[uid].indexOf(me())>-1 : byO(uid); };
+
+  /* 2) Kelgan xabarning suhbati o'z ro'yxatimizga yoziladi (yuboruvchi bizning ro'yxatga yoza olmaydi) */
+  var inboxFor=null;
+  function inbox(){
+    var id=me(); if(!id||!window.fbDB||inboxFor===id) return; inboxFor=id;
+    window.fbDB.ref('tx_inbox/'+id).limitToLast(100).on('child_added',function(s){
+      var e=s.val(); if(!e||!e.from||e.from===id||me()!==id) return;
+      if(typeof isBlocked==='function'&&isBlocked(e.from)) return;
+      var ref=window.fbDB.ref('tx_convos/'+id+'/'+e.from);
+      ref.once('value').then(function(c){
+        var v=c.val(); if(v&&(v.updatedAt||0)>=(e.time||0)) return;
+        return ref.update({partnerId:e.from,updatedAt:e.time||Date.now(),lastMsg:{text:e.text||'',time:e.time||Date.now(),mediaType:e.mediaType||null,from:e.from}});
+      }).catch(function(){});
+    });
+  }
+
+  /* 3) Xato sababli a'zolari o'chib ketgan guruhni egasi tiklaydi */
+  var asked={};
+  function groups(){
+    var id=me(); if(!id||!window.fbDB) return;
+    Object.keys(DB.groups||{}).forEach(function(gid){
+      var g=DB.groups[gid];
+      if(!g||g._c||g.ownerId!==id||arr(g.members).length||asked[gid]) return;
+      asked[gid]=1;
+      try{ if(localStorage.getItem('ng_gfix_'+gid)) return; }catch(e){}
+      window.fbDB.ref('tx_groups/'+gid).once('value').then(function(s){
+        var v=s.val(); if(!v||arr(v.members).length) return;
+        var kicked=arr(v.kicked);
+        var ids=[v.ownerId].concat(arr(v.admins),Object.keys(v.addBy||{}),Object.keys(v.addLog||{}))
+          .filter(function(x,i,a){ return x&&a.indexOf(x)===i&&kicked.indexOf(x)<0; });
+        var names=ids.map(function(i){ var u=(DB.users||[]).find(function(x){ return x.id===i; }); return u?(u.nick||u.name||'?'):'?'; });
+        if(!confirm('"'+(v.name||'Guruh')+'" guruhida xato sababli a\'zolar ro\'yxati o\'chib ketgan. Tiklaymizmi?\n\n'+names.join(', ')+'\n\nOrtiqcha odamni keyin chiqarib yuborishingiz mumkin.')){
+          try{ localStorage.setItem('ng_gfix_'+gid,'1'); }catch(e){} return;
+        }
+        window._ngGM0=window._ngGM0||{}; window._ngGM0[gid]=ids.slice();
+        return window.fbDB.ref('tx_groups/'+gid+'/members').set(ids).then(function(){
+          try{ notif('A\'zolar tiklandi','success',2500); renderGroupList(); }catch(e){}
+        });
+      }).catch(function(){});
+    });
+  }
+  setInterval(function(){ try{ inbox(); }catch(e){} try{ groups(); }catch(e){} },2500);
+})();
+</script>

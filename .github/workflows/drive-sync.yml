@@ -65,6 +65,7 @@ jobs:
           python3 patches/apply_ng_b19.py new.html || echo "::warning::patches/apply_ng_b19.py qo'llanmadi"
           python3 patches/apply_ng_b20.py new.html || echo "::warning::patches/apply_ng_b20.py qo'llanmadi"
           python3 patches/apply_ng_b21.py new.html || echo "::warning::patches/apply_ng_b21.py qo'llanmadi"
+          python3 patches/apply_ng_b22.py new.html || echo "::warning::patches/apply_ng_b22.py qo'llanmadi"
           mv new.html index.html
           echo "$NAME" > .drive-synced
           git config user.name "drive-sync"
