@@ -11147,7 +11147,7 @@ function fbSaveGroup(group){
     return;
   }
   const K0=window._ngGK0[gid]||[], mem=_ngArr(plain.members), kk=_ngArr(plain.kicked);
-  const rest=Object.assign({},plain); delete rest.members; delete rest.kicked;
+  const rest=Object.assign({},plain); delete rest.members; delete rest.kicked; delete rest.memberMap; delete rest.kickedMap; /* NG-B24 */
   ref.update(rest).catch(fail);
   ref.child('members').transaction(cur=>{ const r=_ngMerge(_ngArr(cur),mem,M0); return r.length?r:null; },(err,ok,snap)=>{
     if(err){ fail(); return; }
@@ -24777,6 +24777,7 @@ body.light-mode #offline-banner{background:linear-gradient(90deg,#ffe9ec,#ffdde2
     function inviteScreen(){
       var sub=mk('ge-ov ge-sub');
       if(!S.code){ S.code=g.inviteCode||newCode(); refreshSave(); }
+      if(!g.inviteCode&&window.fbDB){ g.inviteCode=O.code=S.code; window.fbDB.ref('tx_groups/'+gid+'/inviteCode').set(S.code).catch(function(){}); refreshSave(); } /* NG-B24 */
       function link(){ return baseUrl()+'?g='+encodeURIComponent(gid)+'&k='+encodeURIComponent(S.code); }
       function draw(){
         sub.innerHTML='<div class="ge-top"><div class="ge-rb" data-b>'+ic('back')+'</div><div class="ge-ttl">Taklif havolalari</div><div style="width:44px"></div></div><div class="ge-body">'+
@@ -24825,7 +24826,8 @@ body.light-mode #offline-banner{background:linear-gradient(90deg,#ffe9ec,#ffdde2
           if((g.kicked||[]).indexOf(uid)>-1){ snd('err'); notif('Siz bu guruhdan chiqarilgansiz','error',2500); return; }
           var nm=mem.concat([uid]); g.members=nm; DB.groups=DB.groups||{}; DB.groups[g.id]=g;
           window._ngGM0[g.id]=_ngArr(mem);
-          window.fbDB.ref('tx_groups/'+g.id+'/members').transaction(function(cur){ var a=_ngArr(cur); if(a.indexOf(uid)<0) a.push(uid); return a; })
+          window.fbDB.ref('tx_groups/'+g.id+'/memberMap/'+uid).set(g.isPublic?true:(k||'')).catch(function(){}) /* NG-B24 */
+            .then(function(){ return window.fbDB.ref('tx_groups/'+g.id+'/members').transaction(function(cur){ var a=_ngArr(cur); if(a.indexOf(uid)<0) a.push(uid); return a; }); })
             .then(function(){ window._ngGM0[g.id]=_ngArr(g.members); snd('ok'); notif('Guruhga qo‘shildingiz','success',1800); try{ renderGroupList(); openGroupChat(g.id); }catch(e){} })
             .catch(function(e){ snd('err'); notif('Qo‘shilib bo‘lmadi'+(e&&e.code?' ('+e.code+')':''),'error',3000); });
         },'Yo‘q');
@@ -28599,6 +28601,92 @@ try{navigator.userAgentData.getHighEntropyValues(['model']).then(function(h){mod
     }catch(_){}
     return menu.call(this,e,mid,gid,canDelete);
   };
+})();
+</script>
+<script id="ng-b24">
+(function(){
+  if(window.__ngB24) return; window.__ngB24=1;
+  function signed(){ try{ return (window.fbAuth&&fbAuth.currentUser&&fbAuth.currentUser.uid)||null; }catch(e){ return null; } }
+  function arr(v){ return v&&typeof v==='object'?Object.keys(v).map(function(k){ return v[k]; }).filter(function(x){ return typeof x==='string'&&x; }):[]; }
+  function quiet(p){ if(p&&p.catch) p.catch(function(){}); }
+
+  /* 1) Foydalanuvchilar ro'yxati endi kirmagan odamga berilmaydi: kirgandan keyin yuklab olamiz */
+  function loadUsers(){
+    if(!window.fbDB) return;
+    window.fbDB.ref('tx_users').orderByChild('regTime').limitToLast(50).once('value').then(function(s){
+      var got=0;
+      Object.values(s.val()||{}).forEach(function(u){
+        if(u&&u.id&&!DB.users.some(function(x){ return x.id===u.id; })){ DB.users.push(u); got++; }
+      });
+      if(got){ try{ renderUsers(); }catch(e){} try{ renderChats(); }catch(e){} try{ updateStats(); }catch(e){} }
+    }).catch(function(){});
+  }
+  var wait=setInterval(function(){
+    if(!window.fbAuth||!window.fbAuth.onAuthStateChanged) return; clearInterval(wait);
+    window.fbAuth.onAuthStateChanged(function(u){
+      if(!u) return;
+      setTimeout(function(){ if(window._ngLiveBoot!==u.uid||(DB.users||[]).length<2) loadUsers(); },2500);
+    });
+  },400);
+
+  /* 2) Guruh a'zoligi: server qoidalari o'qiy oladigan memberMap / kickedMap ro'yxati */
+  var prev={}, tried={}, later={}, hooked=null, hookedUid=null;
+  function once(key, opposite){
+    if(opposite) delete tried[opposite];
+    var n=Date.now(); if(tried[key]&&n-tried[key]<60000) return false; tried[key]=n; return true;
+  }
+  function sync(gid,g){
+    var uid=signed(); if(!uid||!g||!window.fbDB) return;
+    var mem=arr(g.members), was=prev[gid]; prev[gid]=mem;
+    if(!mem.length) return;
+    var map=g.memberMap||{}, km=g.kickedMap||{}, kick=arr(g.kicked), ref=window.fbDB.ref('tx_groups/'+gid);
+    var inMem=mem.indexOf(uid)>-1, owner=g.ownerId===uid;
+    if(!owner && inMem && g.memberMap && !map[uid]){
+      /* a'zoman, lekin ro'yxatda yo'qman (eski ilova orqali qo'shilgan) */
+      if((g.isPublic||g.inviteCode) && once(gid+':me', gid+':-'+uid)) quiet(ref.child('memberMap/'+uid).set(g.isPublic?true:g.inviteCode));
+      return;
+    }
+    if(!owner && !inMem){
+      /* chiqib ketdim yoki chiqarildim: o'z yozuvimni olib tashlayman */
+      if(map[uid] && ((was&&was.indexOf(uid)>-1)||kick.indexOf(uid)>-1) && once(gid+':-'+uid, gid+':+'+uid)) quiet(ref.child('memberMap/'+uid).remove());
+      return;
+    }
+    var add={}, n=0;
+    mem.forEach(function(m){ if(!map[m] && once(gid+':+'+m, gid+':-'+m)){ add[m]=true; n++; } });
+    if(n) quiet(ref.child('memberMap').update(add));
+    Object.keys(map).forEach(function(m){
+      if(mem.indexOf(m)>-1) return;
+      if((was&&was.indexOf(m)>-1)||kick.indexOf(m)>-1){
+        if(once(gid+':-'+m, gid+':+'+m)) quiet(ref.child('memberMap/'+m).remove());
+      } else if(!later[gid+':'+m]){
+        /* qo'shilayotgan odam bo'lishi mumkin — biroz kutib qayta tekshiramiz */
+        later[gid+':'+m]=setTimeout(function(){
+          delete later[gid+':'+m];
+          ref.once('value').then(function(s){
+            var x=s.val(); if(!x||!x.memberMap||!x.memberMap[m]) return;
+            var now=arr(x.members);
+            if(now.length&&now.indexOf(m)<0) quiet(ref.child('memberMap/'+m).remove());
+          }).catch(function(){});
+        },25000);
+      }
+    });
+    var ka={}, kn=0;
+    kick.forEach(function(m){ if(!km[m] && once(gid+':k+'+m, gid+':k-'+m)){ ka[m]=true; kn++; } });
+    if(kn) quiet(ref.child('kickedMap').update(ka));
+    Object.keys(km).forEach(function(m){
+      if(kick.indexOf(m)<0 && once(gid+':k-'+m, gid+':k+'+m)) quiet(ref.child('kickedMap/'+m).remove());
+    });
+  }
+  function onGroup(s){ try{ var g=s.val(); if(g) sync(s.key,g); }catch(e){ console.warn('ng-b24:',e); } }
+  setInterval(function(){
+    var r=window._groupsRef, uid=signed();
+    if(!uid){ hooked=null; hookedUid=null; return; }
+    if(!r) return;
+    if(hookedUid&&hookedUid!==uid){ prev={}; tried={}; }
+    if(hooked===r&&hookedUid===uid) return;
+    hooked=r; hookedUid=uid;
+    r.on('child_added',onGroup); r.on('child_changed',onGroup);
+  },1500);
 })();
 </script>
 </body>
